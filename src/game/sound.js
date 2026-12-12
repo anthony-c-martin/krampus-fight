@@ -184,3 +184,131 @@ export const sfx = {
     playTone({ freqStart: 880, freqEnd: 1320, duration: 0.08, type: "sine", gain: 0.05 });
   },
 };
+
+// Dynamic spooky 8-bit background music engine (Village tension + Home eerie music box)
+const VILLAGE_BASS = [146.83, 146.83, 174.61, 164.81, 146.83, 138.59, 146.83, 110.0]; // D3 harmonic minor
+const VILLAGE_LEAD = [
+  293.66, 0, 349.23, 329.63, 293.66, 277.18, 293.66, 0,
+  440.0, 0, 466.16, 440.0, 349.23, 329.63, 277.18, 0,
+];
+const TENSION_NOTES = [293.66, 311.13, 293.66, 311.13]; // D4 - Eb4 ominous creep
+
+// Soft, eerie haunted music-box melody in A minor / harmonic minor for Krampus's Home
+const HOME_MUSIC_BOX = [
+  440.0, 523.25, 659.25, 587.33, 523.25, 493.88, 440.0, 0,
+  415.3, 493.88, 659.25, 523.25, 493.88, 440.0, 329.63, 0,
+];
+const HOME_BASS = [110.0, 0, 0, 0, 130.81, 0, 0, 0, 103.83, 0, 0, 0, 110.0, 0, 82.41, 0];
+
+let bgmTimer = 0;
+let bgmStep = 0;
+let lastBgmScene = null;
+
+function playMusicNote({ freq, duration, type, gain, detune = 0 }) {
+  const ctx = getCtx();
+  if (!ctx || ctx.state !== "running" || !freq) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const vol = ctx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (detune) osc.detune.setValueAtTime(detune, now);
+
+  // Smooth gentle attack and decay so background music never clicks or overpowers SFX
+  vol.gain.setValueAtTime(0.0001, now);
+  vol.gain.linearRampToValueAtTime(gain, now + 0.015);
+  vol.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+  osc.connect(vol);
+  vol.connect(ctx.destination);
+
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+export const bgm = {
+  reset() {
+    bgmTimer = 0;
+    bgmStep = 0;
+    lastBgmScene = null;
+  },
+
+  tick(dt, { playing, muted, scene, proximity = 0 }) {
+    if (!playing || muted) return;
+    const ctx = getCtx();
+    if (!ctx || ctx.state !== "running") return;
+
+    if (scene !== lastBgmScene) {
+      lastBgmScene = scene;
+      bgmStep = 0;
+      bgmTimer = 0.05;
+    }
+
+    bgmTimer -= dt;
+    if (bgmTimer > 0) return;
+
+    if (scene === "home") {
+      // Soft, slow, slightly eerie music-box waltz inside Krampus's Home
+      const stepDur = 0.38;
+      bgmTimer = stepDur;
+
+      const note = HOME_MUSIC_BOX[bgmStep % HOME_MUSIC_BOX.length];
+      const bass = HOME_BASS[bgmStep % HOME_BASS.length];
+
+      if (note) {
+        playMusicNote({ freq: note, duration: 0.65, type: "sine", gain: 0.032 });
+        // Tiny detuned overtone for that haunted music-box shimmer
+        playMusicNote({ freq: note * 2, duration: 0.35, type: "triangle", gain: 0.01, detune: -7 });
+      }
+      if (bass) {
+        playMusicNote({ freq: bass, duration: 0.8, type: "triangle", gain: 0.028 });
+      }
+      bgmStep += 1;
+      return;
+    }
+
+    // Snowy Village: spooky chiptune that grows faster and more ominous near naughty kids!
+    const p = Math.max(0, Math.min(1, proximity));
+    const stepDur = 0.28 - p * 0.11; // speeds up from 0.28s -> 0.17s as you close in
+    bgmTimer = stepDur;
+
+    const bassFreq = VILLAGE_BASS[bgmStep % VILLAGE_BASS.length];
+    const leadFreq = VILLAGE_LEAD[bgmStep % VILLAGE_LEAD.length];
+
+    // Deep ominous bass pulse (gets louder & lower-growl as Krampus gets closer!)
+    if (bassFreq) {
+      playMusicNote({
+        freq: bassFreq * (p > 0.55 ? 0.5 : 1),
+        duration: stepDur * 0.9,
+        type: p > 0.45 ? "sawtooth" : "triangle",
+        gain: 0.026 + p * 0.022,
+      });
+    }
+
+    // Spooky melody line
+    if (leadFreq) {
+      playMusicNote({
+        freq: leadFreq,
+        duration: stepDur * 0.85,
+        type: "triangle",
+        gain: 0.024 * (1 - p * 0.25),
+      });
+    }
+
+    // Ominous creeping minor-2nd tension heartbeat when getting close to a naughty kid!
+    if (p > 0.25) {
+      const tensionFreq = TENSION_NOTES[bgmStep % TENSION_NOTES.length];
+      playMusicNote({
+        freq: tensionFreq * 0.5,
+        duration: stepDur * 0.65,
+        type: "square",
+        gain: (p - 0.25) * 0.024,
+        detune: -5,
+      });
+    }
+
+    bgmStep += 1;
+  },
+};

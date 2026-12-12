@@ -41,7 +41,7 @@ import {
   drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
-import { sfx } from "./game/sound.js";
+import { bgm, sfx } from "./game/sound.js";
 
 const GAME_W = 360;
 const GAME_H = 220;
@@ -422,6 +422,7 @@ export default function App() {
 
   function startGame(nextMode = mode) {
     sfx.unlock();
+    bgm.reset();
     setMode(nextMode);
     const prevHigh = stateRef.current?.highScore ?? hud.highScore;
     stateRef.current = initGameState(nextMode, prevHigh);
@@ -825,6 +826,26 @@ export default function App() {
       }
 
       const k = g.krampus;
+      // Compute proximity to nearest naughty kid for ominous dynamic village music!
+      let kidProximity = 0;
+      if (g.scene === "village") {
+        let minDist = Infinity;
+        for (const kid of g.kids) {
+          if (kid.isNice) continue;
+          const d = Math.hypot(kid.x - k.x, kid.y - k.y);
+          if (d < minDist) minDist = d;
+        }
+        if (minDist < Infinity) {
+          kidProximity = Math.max(0, Math.min(1, 1 - (minDist - 24) / 115));
+        }
+      }
+      bgm.tick(dt, {
+        playing: g.phase === "playing",
+        muted: mutedRef.current,
+        scene: g.scene,
+        proximity: kidProximity,
+      });
+
       const keys = keysRef.current;
       let mx = 0;
       let my = 0;
@@ -1860,9 +1881,9 @@ export default function App() {
                 setMuted((m) => !m);
               }}
               style={styles.smallBtn}
-              title={muted ? "Unmute 8-bit sounds" : "Mute 8-bit sounds"}
+              title={muted ? "Unmute music & 8-bit sounds" : "Mute music & 8-bit sounds"}
             >
-              {muted ? "SFX OFF" : "SFX ON"}
+              {muted ? "SOUND OFF" : "SOUND ON"}
             </button>
           </div>
         </header>

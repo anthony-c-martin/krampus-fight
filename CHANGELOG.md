@@ -33,3 +33,6 @@ A running log of all the silly ideas we've added to our website!
   - Made the game work smoothly in **portrait mode** on phones with a responsive layout and thumb-friendly on-screen D-pad + action buttons (and tap-anywhere-to-play).
   - Fixed Web Audio unlocking and iOS `audioSession` playback so 8-bit chiptune sounds work on iPhones as well as Android.
   - Simplified the Sleigh Pad so you can play the entire game with just **Arrow Keys + SPACE** on a computer or **tapping** on mobile—just walk or tap onto the sleigh pad to hop in and fly!
+- **Spooky Dynamic Background Music!**
+  - Added a spooky minor-key 8-bit soundtrack in the snowy village that automatically speeds up and grows more ominous (deeper bass rumble + creeping tension notes) as Rainbow Krampus gets closer to a naughty kid!
+  - Added a soft, eerie haunted music-box tune inside **Krampus's Home** while the kids do their chores by the fireplace.
