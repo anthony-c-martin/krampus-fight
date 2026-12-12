@@ -39,3 +39,5 @@ A running log of all the silly ideas we've added to our website!
 - **Bedtime After Chores!**
   - Added 4 cozy colorful pixel beds (plus rug sleeping bags for extra kids!) inside **Krampus's Home**.
   - Each kid now has a green chore progress bar—once they finish sweeping, mopping, brushing their teeth, or chomping broccoli, they yell *"CHORE DONE! BEDTIME!"*, walk over to a bed, tuck themselves under the blanket with sleepy closed eyes, and drift off with floating `Zzz` bubbles and a gentle bedtime chime!
+- **Installable Mobile App (PWA)!**
+  - Turned **Krampus Fight!** into a full Progressive Web App with custom Rainbow Krampus pixel-art app icons, a Web App Manifest, iOS Home Screen support, and offline caching so you can add it right to an iPhone or Android home screen!
