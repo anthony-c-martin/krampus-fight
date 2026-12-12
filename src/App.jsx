@@ -75,6 +75,9 @@ const NAUGHTY_QUIPS = [
   "JUMPED ON BED!",
   "NO HOMEWORK!",
   "SNOWBALL!",
+  "ATE RAW GINGERBREAD!",
+  "LEFT FROZEN PEAS!",
+  "ATE THE CRAYONS!",
 ];
 
 const NICE_QUIPS = [

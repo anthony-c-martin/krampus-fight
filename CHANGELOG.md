@@ -44,3 +44,5 @@ A running log of all the silly ideas we've added to our website!
 - **Creepier Krampus's Lair!**
   - Transformed Krampus's cabin into a spooky dungeon **KRAMPUS'S LAIR** with dark stone brick walls, hanging iron chains, cracked cobblestones, eerie green-flame wall torches, and a skull-flanked banner!
   - Added blinking glowing eyes peeking out of the shadows, dangling pixel spiders on corner cobwebs, fluttering ceiling bats, a bubbling neon-green cauldron, and occasional lightning flashes outside the barred dungeon window!
+- **Hilarious New Naughty Kid Captions!**
+  - Added three silly new mischievous things the naughty kids can shout above their heads: *"ATE RAW GINGERBREAD!"*, *"LEFT FROZEN PEAS!"*, and *"ATE THE CRAYONS!"*!
