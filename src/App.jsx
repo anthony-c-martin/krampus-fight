@@ -31,6 +31,9 @@ import {
   KRAMPUS_PALETTE,
   KRAMPUS_WALK_1,
   KRAMPUS_WALK_2,
+  KRAMPUS_WOLF_1,
+  KRAMPUS_WOLF_2,
+  KRAMPUS_WOLF_GRAB,
   MOP_PALETTE,
   MOP_SPRITE,
   NICE_KID_OUTFIT,
@@ -55,6 +58,7 @@ import {
   TORCH_1,
   TORCH_2,
   TORCH_PALETTE,
+  WOLF_KRAMPUS_PALETTE,
   drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
@@ -1035,32 +1039,33 @@ export default function App() {
       }
 
       const len = Math.hypot(mx, my);
+      const isForestWolf = g.scene === "village" && getLevelConfig(g.level).theme === "forest";
       if (len > 0.01) {
         const nx = mx / len;
         const ny = my / len;
-        const baseSpeed = k.inSleigh ? 162 : k.speed;
+        const baseSpeed = k.inSleigh ? 162 : isForestWolf ? 104 : k.speed;
         const carrySlowdown = k.inSleigh ? 1 : 1 - k.basket.length * 0.03;
         k.x += nx * baseSpeed * carrySlowdown * dt;
         k.y += ny * baseSpeed * 0.88 * carrySlowdown * dt;
         if (Math.abs(nx) > 0.1) k.facingLeft = nx < 0;
-        k.animTimer += dt * (k.inSleigh ? 5 : 8);
+        k.animTimer += dt * (k.inSleigh ? 5 : isForestWolf ? 10 : 8);
         if (!k.inSleigh) {
           k.stompSoundTimer -= dt;
           if (k.stompSoundTimer <= 0) {
-            k.stompSoundTimer = 0.28;
+            k.stompSoundTimer = isForestWolf ? 0.24 : 0.28;
             sfx.stomp(mutedRef.current);
           }
         }
-        // Shimmering rainbow trail (extra turbo rainbow jetstream in the flying sleigh!)
-        if (Math.random() < (k.inSleigh ? 0.92 : 0.55)) {
+        // Shimmering rainbow trail (replaced by dark forest snow/shadow puffs when loping as Wolf Krampus!)
+        if (Math.random() < (k.inSleigh ? 0.92 : isForestWolf ? 0.45 : 0.55)) {
           g.particles.push({
-            x: k.x + (k.inSleigh ? (k.facingLeft ? 18 : -18) : rand(-8, 8)),
-            y: k.y - (k.inSleigh ? rand(10, 20) : rand(2, 12)),
-            vx: k.inSleigh ? (k.facingLeft ? 35 : -35) + rand(-10, 10) : rand(-12, 12),
-            vy: rand(-18, 6),
-            color: pick(RAINBOW_COLORS),
+            x: k.x + (k.inSleigh ? (k.facingLeft ? 18 : -18) : rand(-10, 10)),
+            y: k.y - (k.inSleigh ? rand(10, 20) : rand(1, 6)),
+            vx: k.inSleigh ? (k.facingLeft ? 35 : -35) + rand(-10, 10) : rand(-14, 14),
+            vy: rand(-18, 4),
+            color: isForestWolf ? pick(["#3a3245", "#5c5470", "#cde8d5"]) : pick(RAINBOW_COLORS),
             size: k.inSleigh ? 3 : 2,
-            life: rand(0.28, 0.6),
+            life: rand(0.25, 0.55),
           });
         }
       }
@@ -2130,6 +2135,54 @@ export default function App() {
         draw: () => {
           const hopOffset = k.hopTimer > 0 ? Math.sin((k.hopTimer / 0.22) * Math.PI) * 7 : 0;
           const hoverY = k.inSleigh ? 12 + Math.sin(g.clock * 8) * 3 : 0;
+          const wolfMode = isForest && !k.inSleigh;
+          // Rhythmic wolf-bounding bounce while loping on all fours!
+          const lopeBounce = wolfMode ? Math.abs(Math.sin(k.animTimer * 1.4)) * 4 : 0;
+
+          if (wolfMode) {
+            const wolfSprite =
+              k.grabTimer > 0
+                ? KRAMPUS_WOLF_GRAB
+                : Math.floor(k.animTimer) % 2 === 0
+                  ? KRAMPUS_WOLF_1
+                  : KRAMPUS_WOLF_2;
+            const drawX = Math.round(k.x - 22);
+            const drawY = Math.round(k.y - 23 - hopOffset - lopeBounce);
+
+            // Wide wolf shadow underneath
+            ctx.fillStyle = "rgba(12, 18, 28, 0.3)";
+            ctx.fillRect(Math.round(k.x - 16), Math.round(k.y - 1), 32, 4);
+
+            // Peeking naughty kids riding in the dark basket on Wolf Krampus's back
+            const basketSideX = k.facingLeft ? drawX + 20 : drawX + 8;
+            k.basket.forEach((item, idx) => {
+              const wiggleX = Math.round(Math.sin(g.clock * 8 + item.wiggleOffset) * 1.5);
+              const stackY = drawY - 4 - idx * 6;
+              drawSprite(
+                ctx,
+                BASKET_KID_HEAD,
+                item.outfit,
+                basketSideX + wiggleX,
+                stackY,
+                2,
+                !k.facingLeft,
+              );
+            });
+
+            drawSprite(ctx, wolfSprite, WOLF_KRAMPUS_PALETTE, drawX, drawY, 2, k.facingLeft);
+
+            if (k.grabTimer > 0) {
+              const arcX = k.facingLeft ? drawX - 8 : drawX + 42;
+              ctx.fillStyle = "#ff1e42";
+              ctx.fillRect(arcX, drawY + 8, 6, 3);
+              ctx.fillStyle = "#f8f9fa";
+              ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 13, 6, 3);
+              ctx.fillStyle = "#ff1e42";
+              ctx.fillRect(arcX, drawY + 18, 6, 3);
+            }
+            return;
+          }
+
           const sprite =
             k.grabTimer > 0
               ? KRAMPUS_GRAB
@@ -2165,27 +2218,33 @@ export default function App() {
             );
           });
 
-          drawRainbowKrampus(ctx, sprite, drawX, drawY, 2, k.facingLeft, g.clock);
+          if (isForest) {
+            // Even in the sleigh during Forest Chase, Krampus loses his rainbow colors!
+            drawSprite(ctx, sprite, WOLF_KRAMPUS_PALETTE, drawX, drawY, 2, k.facingLeft);
+          } else {
+            drawRainbowKrampus(ctx, sprite, drawX, drawY, 2, k.facingLeft, g.clock);
+          }
 
-          // Flying Rainbow Sleigh around Krampus when airborne!
+          // Flying Sleigh around Krampus when airborne!
           if (k.inSleigh) {
             const sleighX = Math.round(k.x - 22);
             const sleighY = Math.round(k.y - 17 - hopOffset - hoverY);
-            // Rainbow hover glow under the sleigh runners
-            ctx.fillStyle = RAINBOW_COLORS[Math.floor(g.clock * 12) % RAINBOW_COLORS.length];
+            ctx.fillStyle = isForest
+              ? "#5e1722"
+              : RAINBOW_COLORS[Math.floor(g.clock * 12) % RAINBOW_COLORS.length];
             ctx.fillRect(sleighX + 6, sleighY + 19, 32, 2);
             drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, sleighX, sleighY, 2, k.facingLeft);
           }
 
           if (k.grabTimer > 0) {
             const arcX = k.facingLeft ? drawX - 8 : drawX + 36;
-            ctx.fillStyle = "#ff3b5c";
+            ctx.fillStyle = isForest ? "#ff1e42" : "#ff3b5c";
             ctx.fillRect(arcX, drawY + 11, 6, 3);
-            ctx.fillStyle = "#ffe600";
+            ctx.fillStyle = isForest ? "#f8f9fa" : "#ffe600";
             ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 15, 6, 3);
-            ctx.fillStyle = "#38e54d";
+            ctx.fillStyle = isForest ? "#ff1e42" : "#38e54d";
             ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 19, 6, 3);
-            ctx.fillStyle = "#00d4ff";
+            ctx.fillStyle = isForest ? "#5e1722" : "#00d4ff";
             ctx.fillRect(arcX, drawY + 23, 6, 3);
           }
         },

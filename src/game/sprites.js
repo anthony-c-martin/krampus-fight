@@ -161,6 +161,70 @@ export const KRAMPUS_GRAB = [
   "..................",
 ];
 
+// Four-legged Wolf Krampus loping through the Forest Chase! (22x14, facing right, dark spooky colors — NO rainbow!)
+export const WOLF_KRAMPUS_PALETTE = {
+  H: "#d9c589", // bone-pale curved horns
+  h: "#8a795d", // horn shade
+  F: "#2b2430", // dark charcoal-slate wolf fur
+  f: "#18131d", // shadow fur
+  R: "#5e1722", // dark crimson ruff
+  E: "#ffea00", // glowing amber wolf eyes
+  P: "#ff1e42", // fiery pupil
+  T: "#d94175", // snarling tongue
+  W: "#f8f9fa", // sharp fangs
+  B: "#7f4f24", // dark woven basket
+  b: "#4a2c16", // basket shade
+  K: "#110d14", // claws/paws
+};
+
+// Stretched-out wolf bounding stride
+export const KRAMPUS_WOLF_1 = [
+  "..............HH..HH..",
+  ".............Hhh.Hhh..",
+  "......BBBB...fFFFFFh..",
+  ".....BbBbB..FFRRRRFF..",
+  "....BBbBBBfFFRREPRFF..",
+  "..fFFfFFFFFFFFFFFWFF..",
+  ".fFF.fFFFFFFFFFFTTFF..",
+  "fF...fFFFFFFFFFFfFF...",
+  ".....fFFf......fFF....",
+  "....fFF.........fFF...",
+  "...fFF...........fFF..",
+  "..KKK.............KKK.",
+];
+
+// Tucked-in wolf lope
+export const KRAMPUS_WOLF_2 = [
+  "..............HH..HH..",
+  ".............Hhh.Hhh..",
+  "......BBBB...fFFFFFh..",
+  ".....BbBbB..FFRRRRFF..",
+  "....BBbBBBfFFRREPRFF..",
+  "...fFFFFFFFFFFFFFWFF..",
+  "..fF.fFFFFFFFFFFTTFF..",
+  "......fFFFFFFFFFfFF...",
+  ".......fFFf...fFF.....",
+  "........fFF..fFF......",
+  ".........fF..fF.......",
+  "........KKK..KKK......",
+];
+
+// Wolf Krampus lunging pounce!
+export const KRAMPUS_WOLF_GRAB = [
+  "..............HH..HH..",
+  ".............Hhh.Hhh..",
+  "......BBBB...fFFFFFh..",
+  ".....BbBbB..FFRRRRFF..",
+  "....BBbBBBfFFRREPRFF..",
+  "..fFFfFFFFFFFFFFFWFF..",
+  ".fFF.fFFFFFFFFFFTTFF..",
+  ".....fFFFFFFFFFFfFFF..",
+  ".....fFFf.......fFFFF.",
+  "....fFF...........KKK.",
+  "...KKK................",
+  "......................",
+];
+
 // Tiny peeking kid head inside Krampus's basket (8x7)
 export const BASKET_KID_HEAD = [
   "..HHHH..",

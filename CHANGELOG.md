@@ -49,3 +49,5 @@ A running log of all the silly ideas we've added to our website!
 - **Multiple Levels + Forest Chase Level!**
   - Added multi-level progression with a **60s timer reset** whenever you clear a level by bringing 6 naughty kids back to Krampus's Lair!
   - **Level 1: Snowy Village** → **Level 2: Forest Chase** (spooky dense pine forest with drifting glowing fireflies, trees scattered in the yard to weave around or fly over in the sleigh, and faster kids!) → **Level 3: Candy Cane Peak** (shimmering northern lights aurora borealis sky and giant striped candy canes!).
+- **Wolf Krampus in the Forest Chase!**
+  - During **Level 2: Forest Chase**, Krampus loses his rainbow colors and drops onto all fours to **lope and bound like a wolf** in dark charcoal-and-crimson fur with glowing amber eyes, shadowy paw puffs, and a faster wolf stride!
