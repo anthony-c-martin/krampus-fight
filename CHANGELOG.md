@@ -8,3 +8,16 @@ A running log of all the silly ideas we've added to our website!
   - Added mischievous naughty kids scampering around the snow with silly speech bubbles (*"NO BEDTIME!"*, *"ATE COOKIES!"*, *"HID BROCCOLI!"*, *"DREW ON WALL!"*, etc.) who pop out of Krampus's basket when scooped!
   - Added nice kids with golden halos—if you try to scoop them, Krampus gives them a friendly *"GOOD KID! PAT PAT!"* instead.
   - Added Krampus's sleigh for dropping off full baskets of naughty kids for bonus points, 8-bit chiptune sound effects, **60s Arcade Mode**, and **Endless Free Play**.
+- **Krampus Takes Naughty Kids to His Home!**
+  - After scooping 3 naughty kids (or visiting the sleigh with kids in your basket), Krampus takes them back to **Krampus's Home**—a spooky-cozy pixel log cabin with a crackling fireplace, coal-stuffed stockings, a horned armchair, a high out-of-reach cookie jar, and a broccoli snack table!
+  - All the naughty kids you've brought home hang out on Krampus's living room rug with funny speech bubbles (*"EATING BROCCOLI?!"*, *"SWEEPING FLOOR!"*, *"OKAY I'LL BE GOOD!"*, *"BEDTIME AT 7PM?!"*).
+  - Inside his home, press **SPACE** to ring Krampus's jingle bell for chore time, then walk out the cabin door or click **BACK TO VILLAGE!** to scoop the next batch (the 60s timer pauses while you're at home!).
+- **Rainbow Krampus!**
+  - Transformed Krampus into **Rainbow Krampus** with shimmering, animated horizontal rainbow pixel fur, colorful rainbow-striped basket ribbons, a sparkling rainbow trail as he runs, and rainbow scoop bursts!
+- **Readable Kid Captions!**
+  - Upgraded canvas text rendering to crisp 2x resolution so the speech bubbles above the kids' heads are big, sharp, high-contrast, and super easy to read.
+- **Reindeer Battles!**
+  - Added feisty pixel-art **Guard Reindeer** (complete with antlers, festive scarf, glowing red nose, and 3 HP hearts) that charge into the village every now and then yelling *"SANTA SENT ME!"* or *"HOOF KICK!"*.
+  - Press **SPACE** (or click the reindeer) to deliver a **RAINBOW BONK!**—after 3 bonks, the reindeer launches back to Santa for a **+300** bonus! Watch out though: if a reindeer bumps into Krampus, a naughty kid might hop out of his basket yelling *"I'M FREE!"*!
+- **Named the Game "Krampus Fight!" & Published to GitHub Pages**
+  - Renamed the game and README to **Krampus Fight!** and set up automatic GitHub Pages publishing so anyone can play it online.

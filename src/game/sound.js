@@ -85,4 +85,45 @@ export const sfx = {
       playTone({ freqStart: n, freqEnd: n, duration: 0.14, type: "square", gain: 0.07, delay: i * 0.11 });
     });
   },
+
+  homeArrival(muted) {
+    if (muted) return;
+    const notes = [330, 392, 494, 587, 659];
+    notes.forEach((n, i) => {
+      playTone({ freqStart: n, freqEnd: n * 1.02, duration: 0.12, type: "triangle", gain: 0.08, delay: i * 0.08 });
+    });
+  },
+
+  jingleBell(muted) {
+    if (muted) return;
+    playTone({ freqStart: 1175, freqEnd: 1318, duration: 0.08, type: "sine", gain: 0.08, delay: 0 });
+    playTone({ freqStart: 1397, freqEnd: 1568, duration: 0.1, type: "sine", gain: 0.08, delay: 0.07 });
+    playTone({ freqStart: 1568, freqEnd: 1760, duration: 0.14, type: "triangle", gain: 0.07, delay: 0.14 });
+  },
+
+  reindeerAppear(muted) {
+    if (muted) return;
+    playTone({ freqStart: 440, freqEnd: 440, duration: 0.09, type: "square", gain: 0.07, delay: 0 });
+    playTone({ freqStart: 330, freqEnd: 330, duration: 0.09, type: "square", gain: 0.07, delay: 0.1 });
+    playTone({ freqStart: 587, freqEnd: 659, duration: 0.16, type: "square", gain: 0.08, delay: 0.2 });
+  },
+
+  bonk(muted) {
+    if (muted) return;
+    playTone({ freqStart: 320, freqEnd: 90, duration: 0.11, type: "square", gain: 0.1 });
+    playTone({ freqStart: 620, freqEnd: 420, duration: 0.08, type: "triangle", gain: 0.08, delay: 0.03 });
+  },
+
+  reindeerDefeat(muted) {
+    if (muted) return;
+    const notes = [523, 659, 784, 1046];
+    notes.forEach((n, i) => {
+      playTone({ freqStart: n, freqEnd: n * 1.1, duration: 0.1, type: "square", gain: 0.08, delay: i * 0.06 });
+    });
+  },
+
+  krampusBump(muted) {
+    if (muted) return;
+    playTone({ freqStart: 180, freqEnd: 75, duration: 0.16, type: "sawtooth", gain: 0.07 });
+  },
 };

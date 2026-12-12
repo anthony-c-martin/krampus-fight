@@ -20,6 +20,70 @@ export function drawSprite(ctx, grid, palette, x, y, scale = 1, flipX = false) {
   }
 }
 
+export const RAINBOW_COLORS = [
+  "#ff3b5c", // red-pink
+  "#ff8800", // orange
+  "#ffe600", // yellow
+  "#38e54d", // green
+  "#00d4ff", // cyan
+  "#5e60ce", // indigo
+  "#c77dff", // violet
+  "#ff66c4", // magenta
+];
+
+const RAINBOW_DARK = [
+  "#c9184a",
+  "#d95d00",
+  "#d4b200",
+  "#1b9e3e",
+  "#0096c7",
+  "#3f37c9",
+  "#9d4edd",
+  "#d63384",
+];
+
+// Draws Krampus with animated horizontal rainbow stripes on his fur and rainbow ribbons on his basket!
+export function drawRainbowKrampus(ctx, grid, x, y, scale = 2, flipX = false, clock = 0) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const startX = Math.round(x);
+  const startY = Math.round(y);
+  const shift = Math.floor(clock * 6);
+
+  for (let r = 0; r < rows; r++) {
+    const row = grid[r];
+    const bandIdx = (Math.floor(r / 2) + shift) % RAINBOW_COLORS.length;
+    const altBandIdx = (bandIdx + 2) % RAINBOW_COLORS.length;
+
+    for (let c = 0; c < cols; c++) {
+      const ch = row[c];
+      if (ch === "." || ch === " ") continue;
+
+      let color;
+      if (ch === "R" || ch === "F") {
+        color = RAINBOW_COLORS[bandIdx];
+      } else if (ch === "f") {
+        color = RAINBOW_DARK[bandIdx];
+      } else if (ch === "B") {
+        color = RAINBOW_COLORS[altBandIdx];
+      } else if (ch === "b") {
+        color = "#6e421f";
+      } else if (ch === "H") {
+        color = "#fff3b0";
+      } else if (ch === "h") {
+        color = RAINBOW_COLORS[(bandIdx + 4) % RAINBOW_COLORS.length];
+      } else {
+        color = KRAMPUS_PALETTE[ch];
+      }
+
+      if (!color) continue;
+      ctx.fillStyle = color;
+      const drawCol = flipX ? cols - 1 - c : c;
+      ctx.fillRect(startX + drawCol * scale, startY + r * scale, scale, scale);
+    }
+  }
+}
+
 export const KRAMPUS_PALETTE = {
   H: "#f4d35e", // curved horns
   h: "#c99a2e", // horn shade
@@ -235,4 +299,159 @@ export const SLEIGH_PALETTE = {
   R: "#9d0208",
   G: "#370617",
   Y: "#f4d35e",
+};
+
+// Crackling Pixel Fireplace for Krampus's Home (20x18)
+export const FIREPLACE_1 = [
+  ".BBBBBBBBBBBBBBBBBB.",
+  "BBBBBBBBBBBBBBBBBBBB",
+  ".SSsSSsSSsSSsSSsSSs.",
+  ".SsSSsSSsSSsSSsSSsS.",
+  ".SSsSS........sSSsS.",
+  ".SsSS...OYYO...SsSS.",
+  ".SSsS..OYYYYO..SSsS.",
+  ".SsSS..ORRRRO..SsSS.",
+  ".SSsS.ORROORRO.SSsS.",
+  ".SsSS.OORRRROO.SsSS.",
+  ".SSsS..WWWWWW..SSsS.",
+  ".SsSS..WWWWWW..SsSS.",
+  "SSSSSSSSSSSSSSSSSSSS",
+];
+
+export const FIREPLACE_2 = [
+  ".BBBBBBBBBBBBBBBBBB.",
+  "BBBBBBBBBBBBBBBBBBBB",
+  ".SSsSSsSSsSSsSSsSSs.",
+  ".SsSSsSSsSSsSSsSSsS.",
+  ".SSsSS...YY...sSSsS.",
+  ".SsSS..OYYYYO..SsSS.",
+  ".SSsS..ORRRRO..SSsS.",
+  ".SsSS.OYYOOYYO.SsSS.",
+  ".SSsS.ORROORRO.SSsS.",
+  ".SsSS..ORRRRO..SsSS.",
+  ".SSsS..WWWWWW..SSsS.",
+  ".SsSS..WWWWWW..SSsSS",
+  "SSSSSSSSSSSSSSSSSSSS",
+];
+
+export const FIREPLACE_PALETTE = {
+  B: "#6f4518",
+  S: "#6c757d",
+  s: "#495057",
+  O: "#ff7b00",
+  Y: "#ffea00",
+  R: "#d00000",
+  W: "#4a2c16",
+};
+
+// Chunky Pixel Broccoli (8x8)
+export const BROCCOLI_SPRITE = [
+  "..GGGG..",
+  ".GggGGG.",
+  "GGgGGgGG",
+  ".GGGGGG.",
+  "...ll...",
+  "...ll...",
+  "...ll...",
+];
+
+export const BROCCOLI_PALETTE = {
+  G: "#2d6a4f",
+  g: "#52b788",
+  l: "#95d5b2",
+};
+
+// Stocking with a lump of coal peeking out (6x9)
+export const STOCKING_SPRITE = [
+  "..CC..",
+  ".WWWW.",
+  ".RRRR.",
+  ".RRRR.",
+  ".RRRR.",
+  "RRRRR.",
+  "RRRR..",
+];
+
+export const STOCKING_PALETTE = {
+  C: "#212529",
+  W: "#f8f9fa",
+  R: "#d90429",
+};
+
+// Krampus's Comfy Armchair (14x14)
+export const CHAIR_SPRITE = [
+  ".HH........HH.",
+  "..RRRRRRRRRR..",
+  "..RrrrrrrrrR..",
+  "..RrrrrrrrrR..",
+  ".RRRRRRRRRRRR.",
+  ".RrrrrrrrrrrR.",
+  ".RRRRRRRRRRRR.",
+  ".RrrrrrrrrrrR.",
+  "..BBBBBBBBBB..",
+  "..BB......BB..",
+];
+
+export const CHAIR_PALETTE = {
+  H: "#f4d35e",
+  R: "#9d0208",
+  r: "#6a040f",
+  B: "#4a2c16",
+};
+
+// Feisty Guard Reindeer (18x16, facing right) with antlers, festive scarf, and glowing red nose!
+export const REINDEER_WALK_1 = [
+  ".........A..A..A..",
+  "..........AA..A...",
+  "...........AAAA...",
+  "..........BBBBB...",
+  ".........BBEPBBB..",
+  ".........BBBBBBBR.",
+  "..BB....BBGGGGGB..",
+  ".BBBBBBBBBBGGGG...",
+  ".BBBBBBBBBBBBB....",
+  "..BBBBBBBBBBBB....",
+  "..BBbb....BBbb....",
+  "..BB......BB......",
+  "..BB.......BB.....",
+  "..KK.......KK.....",
+];
+
+export const REINDEER_WALK_2 = [
+  ".........A..A..A..",
+  "..........AA..A...",
+  "...........AAAA...",
+  "..........BBBBB...",
+  ".........BBEPBBB..",
+  ".........BBBBBBBR.",
+  "..BB....BBGGGGGB..",
+  ".BBBBBBBBBBGGGG...",
+  ".BBBBBBBBBBBBB....",
+  "..BBBBBBBBBBBB....",
+  "...BBbb..BBbb.....",
+  "...BB....BB.......",
+  "..BB......BB......",
+  ".KK........KK.....",
+];
+
+export const REINDEER_PALETTE = {
+  A: "#e9c46a", // antlers
+  B: "#9c6644", // warm brown coat
+  b: "#7f5539", // coat shade
+  E: "#ffffff", // eye white
+  P: "#121629", // pupil
+  R: "#ff1e42", // glowing red nose!
+  G: "#2a9d8f", // festive green scarf
+  K: "#2b2129", // hooves
+};
+
+export const REINDEER_HIT_PALETTE = {
+  A: "#ffffff",
+  B: "#ffccd5",
+  b: "#ff8fa3",
+  E: "#ffffff",
+  P: "#121629",
+  R: "#ffe600",
+  G: "#ffffff",
+  K: "#ffffff",
 };

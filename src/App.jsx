@@ -1,8 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   BASKET_KID_HEAD,
+  BROCCOLI_PALETTE,
+  BROCCOLI_SPRITE,
+  CHAIR_PALETTE,
+  CHAIR_SPRITE,
   COTTAGE,
   COTTAGE_PALETTE,
+  FIREPLACE_1,
+  FIREPLACE_2,
+  FIREPLACE_PALETTE,
   HALO_PALETTE,
   HALO_SPRITE,
   KID_OUTFITS,
@@ -15,17 +22,26 @@ import {
   NICE_KID_OUTFIT,
   PINE_PALETTE,
   PINE_TREE,
+  RAINBOW_COLORS,
+  REINDEER_HIT_PALETTE,
+  REINDEER_PALETTE,
+  REINDEER_WALK_1,
+  REINDEER_WALK_2,
   SLEIGH,
   SLEIGH_PALETTE,
+  STOCKING_PALETTE,
+  STOCKING_SPRITE,
+  drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
 import { sfx } from "./game/sound.js";
 
 const GAME_W = 360;
 const GAME_H = 220;
+const RENDER_SCALE = 2;
 const YARD_TOP = 72;
 const YARD_BOTTOM = GAME_H - 22;
-const BASKET_CAPACITY = 5;
+const BASKET_CAPACITY = 3;
 const ROUND_SECONDS = 60;
 
 const NAUGHTY_QUIPS = [
@@ -46,8 +62,25 @@ const NICE_QUIPS = [
   "TIDIED ROOM!",
 ];
 
+const HOME_KID_QUIPS = [
+  "EATING BROCCOLI?!",
+  "SWEEPING FLOOR!",
+  "BRUSHING TEETH!",
+  "NO COOKIES?!",
+  "OKAY I'LL BE GOOD!",
+  "COZY FIREPLACE!",
+  "BEDTIME AT 7PM?!",
+];
+
 const PANIC_QUIPS = ["EEK!", "AAAH!", "NOOO!", "HEEHEE!"];
 const YOINK_QUIPS = ["YOINK!", "GOTCHA!", "IN THE BASKET!", "BWAHAHA!"];
+const REINDEER_QUIPS = [
+  "SANTA SENT ME!",
+  "LEAVE THOSE KIDS!",
+  "HOOF KICK!",
+  "NO KRAMPUS ALLOWED!",
+];
+const REINDEER_HIT_QUIPS = ["OUCH!", "MY ANTLERS!", "HEY! BONK!", "WOAH!"];
 
 function rand(min, max) {
   return min + Math.random() * (max - min);
@@ -114,12 +147,14 @@ export default function App() {
 
   const [mode, setMode] = useState("arcade"); // "arcade" | "endless"
   const [phase, setPhase] = useState("title"); // "title" | "playing" | "gameover"
+  const [scene, setScene] = useState("village"); // "village" | "home"
   const [muted, setMuted] = useState(false);
   const [hud, setHud] = useState({
     score: 0,
     highScore: 0,
     scoopedTotal: 0,
     basketCount: 0,
+    homeCount: 0,
     timeLeft: ROUND_SECONDS,
   });
 
@@ -136,12 +171,15 @@ export default function App() {
     return {
       mode: selectedMode,
       phase: "playing",
+      scene: "village",
+      goHomeTimer: 0,
       nextKidId: idCounter,
       score: 0,
       highScore: currentHighScore,
       scoopedTotal: 0,
       timeLeft: ROUND_SECONDS,
       sleighDeliveredCount: 0,
+      homeKids: [],
       krampus: {
         x: 78,
         y: 136,
@@ -152,6 +190,9 @@ export default function App() {
         grabTimer: 0,
         grabCooldown: 0,
         hopTimer: 0,
+        hurtCooldown: 0,
+        knockVx: 0,
+        knockVy: 0,
         basket: [],
       },
       sleigh: {
@@ -159,6 +200,8 @@ export default function App() {
         y: 122,
         bounceTimer: 0,
       },
+      reindeer: null,
+      reindeerSpawnTimer: 9,
       kids,
       particles: [],
       popups: [],
@@ -169,17 +212,121 @@ export default function App() {
     };
   }
 
+  function enterKrampusHome() {
+    const g = stateRef.current;
+    if (!g || g.scene === "home") return;
+
+    const k = g.krampus;
+    const broughtCount = k.basket.length;
+    const fullBonus = broughtCount >= BASKET_CAPACITY ? 250 : 0;
+    const points = broughtCount * 75 + fullBonus;
+
+    g.scene = "home";
+    g.goHomeTimer = 0;
+    pointerTargetRef.current = null;
+    setScene("home");
+
+    if (broughtCount > 0) {
+      g.score += points;
+      if (g.score > g.highScore) g.highScore = g.score;
+      g.sleighDeliveredCount += broughtCount;
+
+      // Drop all kids from Krampus's basket into his cozy living room!
+      k.basket.forEach((item, idx) => {
+        g.homeKids.push({
+          id: g.nextKidId++,
+          x: rand(110, 290),
+          y: rand(112, 184),
+          vx: rand(-18, 18),
+          vy: rand(-10, 10),
+          facingLeft: Math.random() < 0.5,
+          outfit: item.outfit,
+          quip: pick(HOME_KID_QUIPS),
+          wanderTimer: rand(0.8, 2.2),
+          animTimer: rand(0, 2),
+          hopTimer: 0.35 + idx * 0.08,
+        });
+      });
+
+      // Keep a lively crowd in the house (cap at 18 so it stays readable)
+      if (g.homeKids.length > 18) {
+        g.homeKids = g.homeKids.slice(-18);
+      }
+
+      k.basket = [];
+    }
+
+    // Place Krampus near the doorway inside his home
+    k.x = 76;
+    k.y = 148;
+    k.facingLeft = false;
+    k.hopTimer = 0.25;
+    g.popups = [];
+    g.particles = [];
+
+    sfx.homeArrival(mutedRef.current);
+
+    g.popups.push({
+      x: GAME_W / 2,
+      y: 78,
+      text:
+        broughtCount > 0
+          ? `WELCOME TO KRAMPUS'S HOME! +${points}`
+          : "WELCOME TO KRAMPUS'S HOME!",
+      color: "#ffe066",
+      life: 1.8,
+    });
+
+    for (let p = 0; p < 20; p++) {
+      g.particles.push({
+        x: rand(110, 280),
+        y: rand(110, 170),
+        vx: rand(-55, 55),
+        vy: rand(-80, -15),
+        color: pick(["#ffe066", "#ff595e", "#52b788", "#4cc9f0", "#ffffff"]),
+        size: 2,
+        life: rand(0.5, 1.0),
+      });
+    }
+
+    setHud({
+      score: g.score,
+      highScore: g.highScore,
+      scoopedTotal: g.scoopedTotal,
+      basketCount: 0,
+      homeCount: g.homeKids.length,
+      timeLeft: Math.ceil(g.timeLeft),
+    });
+  }
+
+  function returnToVillage() {
+    const g = stateRef.current;
+    if (!g || g.scene === "village") return;
+    g.scene = "village";
+    g.goHomeTimer = 0;
+    pointerTargetRef.current = null;
+    g.krampus.x = 78;
+    g.krampus.y = 136;
+    g.krampus.facingLeft = false;
+    g.popups = [];
+    g.particles = [];
+    setScene("village");
+    sfx.stomp(mutedRef.current);
+  }
+
   function startGame(nextMode = mode) {
     setMode(nextMode);
     const prevHigh = stateRef.current?.highScore ?? hud.highScore;
     stateRef.current = initGameState(nextMode, prevHigh);
     pointerTargetRef.current = null;
     setPhase("playing");
+    setScene("village");
     setHud({
       score: 0,
       highScore: prevHigh,
       scoopedTotal: 0,
       basketCount: 0,
+      homeCount: 0,
       timeLeft: ROUND_SECONDS,
     });
   }
@@ -193,8 +340,90 @@ export default function App() {
     k.grabTimer = 0.24;
     k.grabCooldown = 0.26;
 
+    // Inside Krampus's Home: ring Krampus's jingle bell for silly chore reactions!
+    if (g.scene === "home") {
+      sfx.jingleBell(mutedRef.current);
+      k.hopTimer = 0.22;
+      g.popups.push({
+        x: k.x,
+        y: k.y - 24,
+        text: "JINGLE! CHORE TIME!",
+        color: "#ffe066",
+        life: 1.0,
+      });
+      for (const hk of g.homeKids) {
+        hk.hopTimer = 0.3;
+        hk.quip = pick(HOME_KID_QUIPS);
+      }
+      for (let p = 0; p < 12; p++) {
+        g.particles.push({
+          x: k.x,
+          y: k.y - 12,
+          vx: rand(-55, 55),
+          vy: rand(-65, -15),
+          color: p % 2 === 0 ? "#ffe066" : "#52b788",
+          size: 2,
+          life: rand(0.35, 0.75),
+        });
+      }
+      return;
+    }
+
     const grabReachX = k.facingLeft ? k.x - 12 : k.x + 16;
     const grabReachY = k.y + 4;
+
+    // Check if Rainbow Krampus is bonking a Feisty Reindeer!
+    if (g.reindeer && !g.reindeer.defeated) {
+      const r = g.reindeer;
+      const rd = Math.hypot(r.x - grabReachX, r.y - grabReachY);
+      if (rd < 42) {
+        r.hp -= 1;
+        r.hitFlash = 0.28;
+        k.hopTimer = 0.2;
+        const pushDirX = r.x >= k.x ? 1 : -1;
+        const pushDirY = r.y >= k.y ? 0.35 : -0.35;
+        r.knockVx = pushDirX * 150;
+        r.knockVy = pushDirY * 90;
+
+        for (let p = 0; p < 16; p++) {
+          g.particles.push({
+            x: r.x,
+            y: r.y - 10,
+            vx: rand(-75, 75),
+            vy: rand(-85, -15),
+            color: RAINBOW_COLORS[p % RAINBOW_COLORS.length],
+            size: 2,
+            life: rand(0.35, 0.8),
+          });
+        }
+
+        if (r.hp <= 0) {
+          r.defeated = true;
+          r.quip = "BACK TO SANTA!";
+          g.score += 300;
+          if (g.score > g.highScore) g.highScore = g.score;
+          sfx.reindeerDefeat(mutedRef.current);
+          g.popups.push({
+            x: r.x,
+            y: r.y - 26,
+            text: "REINDEER KO! +300!",
+            color: "#ffe600",
+            life: 1.4,
+          });
+        } else {
+          r.quip = pick(REINDEER_HIT_QUIPS);
+          sfx.bonk(mutedRef.current);
+          g.popups.push({
+            x: r.x,
+            y: r.y - 22,
+            text: "RAINBOW BONK!",
+            color: "#ff66c4",
+            life: 0.9,
+          });
+        }
+        return;
+      }
+    }
 
     let bestIdx = -1;
     let bestDist = 34;
@@ -272,20 +501,24 @@ export default function App() {
     g.popups.push({
       x: target.x,
       y: target.y - 18,
-      text: pick(YOINK_QUIPS),
-      color: "#ff595e",
-      life: 0.95,
+      text: k.basket.length >= BASKET_CAPACITY ? "3 KIDS! GOING HOME!" : pick(YOINK_QUIPS),
+      color: k.basket.length >= BASKET_CAPACITY ? "#ffe066" : "#ff595e",
+      life: 1.05,
     });
 
-    for (let p = 0; p < 12; p++) {
+    if (k.basket.length >= BASKET_CAPACITY) {
+      g.goHomeTimer = 0.85;
+    }
+
+    for (let p = 0; p < 14; p++) {
       g.particles.push({
         x: target.x,
         y: target.y - 4,
-        vx: rand(-55, 55),
-        vy: rand(-70, -15),
-        color: p % 2 === 0 ? "#ffffff" : target.outfit.H,
+        vx: rand(-60, 60),
+        vy: rand(-75, -15),
+        color: RAINBOW_COLORS[p % RAINBOW_COLORS.length],
         size: 2,
-        life: rand(0.35, 0.7),
+        life: rand(0.4, 0.8),
       });
     }
   }
@@ -384,7 +617,7 @@ export default function App() {
         return;
       }
 
-      if (g.mode === "arcade") {
+      if (g.mode === "arcade" && g.scene === "village") {
         g.timeLeft = Math.max(0, g.timeLeft - dt);
         if (g.timeLeft <= 0) {
           g.phase = "gameover";
@@ -395,8 +628,18 @@ export default function App() {
             highScore: g.highScore,
             scoopedTotal: g.scoopedTotal,
             basketCount: g.krampus.basket.length,
+            homeCount: g.homeKids.length,
             timeLeft: 0,
           });
+          return;
+        }
+      }
+
+      // Auto-head to Krampus's Home shortly after scooping 3 naughty kids!
+      if (g.scene === "village" && g.goHomeTimer > 0) {
+        g.goHomeTimer -= dt;
+        if (g.goHomeTimer <= 0) {
+          enterKrampusHome();
           return;
         }
       }
@@ -443,114 +686,253 @@ export default function App() {
           k.stompSoundTimer = 0.28;
           sfx.stomp(mutedRef.current);
         }
-      }
-
-      k.x = Math.max(24, Math.min(GAME_W - 22, k.x));
-      k.y = Math.max(YARD_TOP, Math.min(YARD_BOTTOM, k.y));
-      k.grabTimer = Math.max(0, k.grabTimer - dt);
-      k.grabCooldown = Math.max(0, k.grabCooldown - dt);
-      k.hopTimer = Math.max(0, k.hopTimer - dt);
-      g.sleigh.bounceTimer = Math.max(0, g.sleigh.bounceTimer - dt);
-
-      // Delivery to Krampus Sleigh on the left
-      const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
-      if (sleighDist < 34 && k.basket.length > 0) {
-        const count = k.basket.length;
-        const fullBonus = count >= BASKET_CAPACITY ? 250 : 0;
-        const points = count * 50 + fullBonus;
-        g.score += points;
-        if (g.score > g.highScore) g.highScore = g.score;
-        g.sleighDeliveredCount += count;
-        k.basket = [];
-        g.sleigh.bounceTimer = 0.35;
-        sfx.deliver(mutedRef.current);
-
-        g.popups.push({
-          x: g.sleigh.x + 48,
-          y: g.sleigh.y - 12,
-          text: fullBonus > 0 ? `FULL BASKET! +${points}!` : `DELIVERED! +${points}`,
-          color: "#ffe066",
-          life: 1.35,
-        });
-
-        for (let p = 0; p < 18; p++) {
+        // Leave a shimmering rainbow sparkle trail behind Rainbow Krampus!
+        if (Math.random() < 0.55) {
           g.particles.push({
-            x: g.sleigh.x + 24,
-            y: g.sleigh.y + 6,
-            vx: rand(-65, 65),
-            vy: rand(-90, -20),
-            color: pick(["#ffe066", "#ff595e", "#8ac926", "#4cc9f0", "#ffffff"]),
+            x: k.x + rand(-8, 8),
+            y: k.y - rand(2, 12),
+            vx: rand(-12, 12),
+            vy: rand(-22, -4),
+            color: pick(RAINBOW_COLORS),
             size: 2,
-            life: rand(0.45, 0.95),
+            life: rand(0.25, 0.55),
           });
         }
       }
 
-      g.spawnTimer -= dt;
-      const naughtyCount = g.kids.filter((kid) => !kid.isNice).length;
-      if (g.spawnTimer <= 0 && g.kids.length < 9) {
-        g.spawnTimer = naughtyCount < 4 ? 0.7 : 1.7;
-        const spawnNice = g.kids.filter((kid) => kid.isNice).length < 2 && Math.random() < 0.22;
-        g.kids.push(spawnKid(g.nextKidId++, spawnNice, true));
+      const minY = g.scene === "home" ? 96 : YARD_TOP;
+      if (Math.abs(k.knockVx) > 1 || Math.abs(k.knockVy) > 1) {
+        k.x += k.knockVx * dt;
+        k.y += k.knockVy * dt;
+        k.knockVx *= Math.pow(0.04, dt);
+        k.knockVy *= Math.pow(0.04, dt);
       }
+      k.x = Math.max(24, Math.min(GAME_W - 22, k.x));
+      k.y = Math.max(minY, Math.min(YARD_BOTTOM, k.y));
+      k.grabTimer = Math.max(0, k.grabTimer - dt);
+      k.grabCooldown = Math.max(0, k.grabCooldown - dt);
+      k.hopTimer = Math.max(0, k.hopTimer - dt);
+      k.hurtCooldown = Math.max(0, k.hurtCooldown - dt);
+      g.sleigh.bounceTimer = Math.max(0, g.sleigh.bounceTimer - dt);
 
-      for (const kid of g.kids) {
-        kid.animTimer += dt * 7;
-        kid.panicTimer = Math.max(0, kid.panicTimer - dt);
-        kid.patCooldown = Math.max(0, kid.patCooldown - dt);
-        kid.wanderTimer -= dt;
+      if (g.scene === "home") {
+        // Walk out the left cabin door to return to the snowy village
+        if (k.x < 42 && k.y > 118 && k.y < 168) {
+          returnToVillage();
+          return;
+        }
 
-        const dx = kid.x - k.x;
-        const dy = kid.y - k.y;
-        const dist = Math.hypot(dx, dy);
+        // Update naughty kids hanging out inside Krampus's Home
+        for (const hk of g.homeKids) {
+          hk.animTimer += dt * 5;
+          hk.hopTimer = Math.max(0, hk.hopTimer - dt);
+          hk.wanderTimer -= dt;
+          if (hk.wanderTimer <= 0) {
+            hk.wanderTimer = rand(1.1, 2.8);
+            const ang = rand(0, Math.PI * 2);
+            hk.vx = Math.cos(ang) * 18;
+            hk.vy = Math.sin(ang) * 11;
+          }
+          hk.x += hk.vx * dt;
+          hk.y += hk.vy * dt;
+          if (hk.x < 92) { hk.x = 92; hk.vx = Math.abs(hk.vx); }
+          if (hk.x > GAME_W - 22) { hk.x = GAME_W - 22; hk.vx = -Math.abs(hk.vx); }
+          if (hk.y < 104) { hk.y = 104; hk.vy = Math.abs(hk.vy); }
+          if (hk.y > YARD_BOTTOM - 4) { hk.y = YARD_BOTTOM - 4; hk.vy = -Math.abs(hk.vy); }
+          if (Math.abs(hk.vx) > 1) hk.facingLeft = hk.vx < 0;
+        }
+      } else {
+        // Walking to Krampus Sleigh with kids takes them straight to Krampus's Home!
+        const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
+        if (sleighDist < 34 && k.basket.length > 0) {
+          enterKrampusHome();
+          return;
+        }
 
-        if (!kid.isNice && dist < 68) {
-          if (kid.panicTimer <= 0) {
-            kid.panicTimer = 1.2;
-            if (Math.random() < 0.45) {
-              g.popups.push({
-                x: kid.x,
-                y: kid.y - 16,
-                text: pick(PANIC_QUIPS),
-                color: "#ffffff",
-                life: 0.65,
+        // Feisty Guard Reindeer spawning & battle AI
+        if (!g.reindeer) {
+          g.reindeerSpawnTimer -= dt;
+          if (g.reindeerSpawnTimer <= 0) {
+            g.reindeer = {
+              x: GAME_W + 18,
+              y: rand(YARD_TOP + 18, YARD_BOTTOM - 14),
+              hp: 3,
+              maxHp: 3,
+              speed: 48,
+              facingLeft: true,
+              animTimer: 0,
+              hitFlash: 0,
+              knockVx: 0,
+              knockVy: 0,
+              defeated: false,
+              quip: pick(REINDEER_QUIPS),
+            };
+            sfx.reindeerAppear(mutedRef.current);
+            g.popups.push({
+              x: GAME_W - 88,
+              y: 86,
+              text: "REINDEER ATTACK!",
+              color: "#ff3b5c",
+              life: 1.5,
+            });
+          }
+        } else {
+          const r = g.reindeer;
+          r.animTimer += dt * 9;
+          r.hitFlash = Math.max(0, r.hitFlash - dt);
+
+          if (r.defeated) {
+            // Defeated reindeer launches comically back to Santa!
+            r.x += 120 * dt;
+            r.y -= 170 * dt;
+            if (Math.random() < 0.7) {
+              g.particles.push({
+                x: r.x,
+                y: r.y,
+                vx: rand(-30, 30),
+                vy: rand(10, 40),
+                color: pick(RAINBOW_COLORS),
+                size: 2,
+                life: 0.4,
               });
             }
+            if (r.y < -30) {
+              g.reindeer = null;
+              g.reindeerSpawnTimer = rand(13, 18);
+            }
+          } else {
+            const dx = k.x - r.x;
+            const dy = k.y - r.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (Math.abs(r.knockVx) > 2 || Math.abs(r.knockVy) > 2) {
+              r.x += r.knockVx * dt;
+              r.y += r.knockVy * dt;
+              r.knockVx *= Math.pow(0.02, dt);
+              r.knockVy *= Math.pow(0.02, dt);
+            } else if (dist > 4) {
+              r.x += (dx / dist) * r.speed * dt;
+              r.y += (dy / dist) * r.speed * 0.85 * dt;
+              r.facingLeft = dx < 0;
+            }
+
+            r.x = Math.max(52, Math.min(GAME_W - 14, r.x));
+            r.y = Math.max(YARD_TOP + 8, Math.min(YARD_BOTTOM, r.y));
+
+            // If Reindeer bumps into Krampus, playful knockback & 1 kid might pop free!
+            if (dist < 22 && k.hurtCooldown <= 0 && r.hitFlash <= 0) {
+              k.hurtCooldown = 1.4;
+              const bx = dist > 0.1 ? dx / dist : -1;
+              const by = dist > 0.1 ? dy / dist : 0;
+              k.knockVx = bx * 140;
+              k.knockVy = by * 90;
+              k.hopTimer = 0.2;
+              sfx.krampusBump(mutedRef.current);
+
+              if (k.basket.length > 0 && g.goHomeTimer <= 0) {
+                const freed = k.basket.pop();
+                g.kids.push({
+                  id: g.nextKidId++,
+                  x: Math.max(72, Math.min(GAME_W - 20, k.x + rand(-24, 24))),
+                  y: Math.max(YARD_TOP + 10, Math.min(YARD_BOTTOM, k.y + rand(-16, 16))),
+                  vx: rand(-45, 45),
+                  vy: rand(-25, 25),
+                  speed: rand(36, 50),
+                  facingLeft: Math.random() < 0.5,
+                  isNice: false,
+                  outfit: freed.outfit,
+                  quip: "I'M FREE!",
+                  panicTimer: 1.4,
+                  wanderTimer: 1.0,
+                  animTimer: 0,
+                  patCooldown: 0,
+                });
+                g.popups.push({
+                  x: k.x,
+                  y: k.y - 24,
+                  text: "BONKED! KID ESCAPED!",
+                  color: "#ffca3a",
+                  life: 1.15,
+                });
+              } else {
+                g.popups.push({
+                  x: k.x,
+                  y: k.y - 24,
+                  text: "BONKED BY REINDEER!",
+                  color: "#ff595e",
+                  life: 1.0,
+                });
+              }
+            }
           }
-          const fleeX = dist > 0.1 ? dx / dist : 1;
-          const fleeY = dist > 0.1 ? dy / dist : 0;
-          const zig = Math.sin(g.clock * 9 + kid.id) * 0.45;
-          kid.vx = (fleeX - fleeY * zig) * kid.speed * 1.28;
-          kid.vy = (fleeY + fleeX * zig) * kid.speed * 1.1;
-        } else if (kid.wanderTimer <= 0) {
-          kid.wanderTimer = rand(0.8, 2.2);
-          const ang = rand(0, Math.PI * 2);
-          kid.vx = Math.cos(ang) * kid.speed * 0.65;
-          kid.vy = Math.sin(ang) * kid.speed * 0.5;
         }
 
-        kid.x += kid.vx * dt;
-        kid.y += kid.vy * dt;
-
-        if (kid.x < 68) {
-          kid.x = 68;
-          kid.vx = Math.abs(kid.vx) + 12;
-        }
-        if (kid.x > GAME_W - 14) {
-          kid.x = GAME_W - 14;
-          kid.vx = -Math.abs(kid.vx) - 12;
-        }
-        if (kid.y < YARD_TOP + 6) {
-          kid.y = YARD_TOP + 6;
-          kid.vy = Math.abs(kid.vy) + 8;
-        }
-        if (kid.y > YARD_BOTTOM) {
-          kid.y = YARD_BOTTOM;
-          kid.vy = -Math.abs(kid.vy) - 8;
+        g.spawnTimer -= dt;
+        const naughtyCount = g.kids.filter((kid) => !kid.isNice).length;
+        if (g.spawnTimer <= 0 && g.kids.length < 9) {
+          g.spawnTimer = naughtyCount < 4 ? 0.7 : 1.7;
+          const spawnNice = g.kids.filter((kid) => kid.isNice).length < 2 && Math.random() < 0.22;
+          g.kids.push(spawnKid(g.nextKidId++, spawnNice, true));
         }
 
-        if (Math.abs(kid.vx) > 2) {
-          kid.facingLeft = kid.vx < 0;
+        for (const kid of g.kids) {
+          kid.animTimer += dt * 7;
+          kid.panicTimer = Math.max(0, kid.panicTimer - dt);
+          kid.patCooldown = Math.max(0, kid.patCooldown - dt);
+          kid.wanderTimer -= dt;
+
+          const dx = kid.x - k.x;
+          const dy = kid.y - k.y;
+          const dist = Math.hypot(dx, dy);
+
+          if (!kid.isNice && dist < 68) {
+            if (kid.panicTimer <= 0) {
+              kid.panicTimer = 1.2;
+              if (Math.random() < 0.45) {
+                g.popups.push({
+                  x: kid.x,
+                  y: kid.y - 16,
+                  text: pick(PANIC_QUIPS),
+                  color: "#ffffff",
+                  life: 0.65,
+                });
+              }
+            }
+            const fleeX = dist > 0.1 ? dx / dist : 1;
+            const fleeY = dist > 0.1 ? dy / dist : 0;
+            const zig = Math.sin(g.clock * 9 + kid.id) * 0.45;
+            kid.vx = (fleeX - fleeY * zig) * kid.speed * 1.28;
+            kid.vy = (fleeY + fleeX * zig) * kid.speed * 1.1;
+          } else if (kid.wanderTimer <= 0) {
+            kid.wanderTimer = rand(0.8, 2.2);
+            const ang = rand(0, Math.PI * 2);
+            kid.vx = Math.cos(ang) * kid.speed * 0.65;
+            kid.vy = Math.sin(ang) * kid.speed * 0.5;
+          }
+
+          kid.x += kid.vx * dt;
+          kid.y += kid.vy * dt;
+
+          if (kid.x < 68) {
+            kid.x = 68;
+            kid.vx = Math.abs(kid.vx) + 12;
+          }
+          if (kid.x > GAME_W - 14) {
+            kid.x = GAME_W - 14;
+            kid.vx = -Math.abs(kid.vx) - 12;
+          }
+          if (kid.y < YARD_TOP + 6) {
+            kid.y = YARD_TOP + 6;
+            kid.vy = Math.abs(kid.vy) + 8;
+          }
+          if (kid.y > YARD_BOTTOM) {
+            kid.y = YARD_BOTTOM;
+            kid.vy = -Math.abs(kid.vy) - 8;
+          }
+
+          if (Math.abs(kid.vx) > 2) {
+            kid.facingLeft = kid.vx < 0;
+          }
         }
       }
 
@@ -578,8 +960,224 @@ export default function App() {
           highScore: g.highScore,
           scoopedTotal: g.scoopedTotal,
           basketCount: k.basket.length,
+          homeCount: g.homeKids.length,
           timeLeft: Math.ceil(g.timeLeft),
         });
+      }
+    }
+
+    function drawCaption(ctx, text, x, y, { bg, color, border }) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.font = 'bold 12px "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      const padX = 7;
+      const boxH = 18;
+      const textW = ctx.measureText(text).width;
+      const boxW = Math.ceil(textW + padX * 2);
+
+      // Keep captions cleanly inside the viewport edges
+      const cx = Math.max(
+        boxW / 2 + 4,
+        Math.min(GAME_W * RENDER_SCALE - boxW / 2 - 4, Math.round(x * RENDER_SCALE)),
+      );
+      const cy = Math.max(boxH / 2 + 4, Math.round(y * RENDER_SCALE));
+      const bx = Math.round(cx - boxW / 2);
+      const by = Math.round(cy - boxH / 2);
+
+      ctx.fillStyle = bg;
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, boxW, boxH);
+
+      ctx.fillStyle = color;
+      ctx.fillText(text, cx, cy + 0.5);
+      ctx.restore();
+    }
+
+    function drawPopupText(ctx, text, x, y, color) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.font = 'bold 12px "Press Start 2P", Consolas, monospace';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const px = Math.round(x * RENDER_SCALE);
+      const py = Math.round(y * RENDER_SCALE);
+      ctx.fillStyle = "#121629";
+      ctx.fillText(text, px + 2, py + 2);
+      ctx.fillStyle = color;
+      ctx.fillText(text, px, py);
+      ctx.restore();
+    }
+
+    function drawKrampusHome(ctx, g) {
+      // Cozy log-cabin wall
+      ctx.fillStyle = "#3b2316";
+      ctx.fillRect(0, 0, GAME_W, 84);
+      ctx.fillStyle = "#4f2f1e";
+      for (let y = 6; y < 80; y += 12) {
+        ctx.fillRect(0, y, GAME_W, 8);
+      }
+      // Trim board
+      ctx.fillStyle = "#26150c";
+      ctx.fillRect(0, 82, GAME_W, 4);
+
+      // Warm wooden floor planks
+      ctx.fillStyle = "#6e4427";
+      ctx.fillRect(0, 86, GAME_W, GAME_H - 86);
+      ctx.fillStyle = "#5c371e";
+      for (let y = 98; y < GAME_H; y += 14) {
+        ctx.fillRect(0, y, GAME_W, 2);
+      }
+
+      // Cozy purple & crimson Krampus living room rug
+      ctx.fillStyle = "#4a1942";
+      ctx.fillRect(92, 114, 198, 76);
+      ctx.strokeStyle = "#f4d35e";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(96, 118, 190, 68);
+
+      // Snowy window showing the night sky outside
+      ctx.fillStyle = "#121629";
+      ctx.fillRect(24, 18, 44, 34);
+      ctx.fillStyle = "#fff3b0";
+      ctx.fillRect(54, 24, 6, 6);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(24, 46, 44, 6);
+      ctx.strokeStyle = "#8d5524";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(24, 18, 44, 34);
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(45, 18, 2, 34);
+      ctx.fillRect(24, 34, 44, 2);
+
+      // Wall banner: KRAMPUS'S HOME
+      ctx.fillStyle = "#6a040f";
+      ctx.fillRect(114, 10, 132, 16);
+      ctx.strokeStyle = "#f4d35e";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(114.5, 10.5, 131, 15);
+      ctx.font = 'bold 6px "Press Start 2P", monospace';
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff3b0";
+      ctx.fillText("KRAMPUS'S HOME", 180, 21);
+
+      // Crackling animated pixel fireplace in center
+      const fireSprite = Math.floor(g.clock * 7) % 2 === 0 ? FIREPLACE_1 : FIREPLACE_2;
+      drawSprite(ctx, fireSprite, FIREPLACE_PALETTE, 146, 36, 2.2);
+
+      // Warm firelight glow on the floor
+      ctx.fillStyle =
+        Math.floor(g.clock * 7) % 2 === 0
+          ? "rgba(255, 183, 3, 0.14)"
+          : "rgba(255, 123, 0, 0.10)";
+      ctx.fillRect(142, 86, 68, 26);
+
+      // Hanging stockings stuffed with coal along the mantle!
+      drawSprite(ctx, STOCKING_SPRITE, STOCKING_PALETTE, 149, 44, 1.5);
+      drawSprite(ctx, STOCKING_SPRITE, STOCKING_PALETTE, 166, 44, 1.5);
+      drawSprite(ctx, STOCKING_SPRITE, STOCKING_PALETTE, 183, 44, 1.5);
+
+      // High out-of-reach Cookie Jar shelf on the right
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(268, 34, 56, 4);
+      ctx.fillStyle = "#caf0f8";
+      ctx.fillRect(284, 18, 16, 16);
+      ctx.fillStyle = "#9d0208";
+      ctx.fillRect(286, 15, 12, 4);
+      ctx.fillStyle = "#c97a3a";
+      ctx.fillRect(287, 25, 4, 4);
+      ctx.fillRect(293, 27, 4, 4);
+      ctx.font = '4px "Press Start 2P", monospace';
+      ctx.fillStyle = "#fff3b0";
+      ctx.fillText("COOKIES", 296, 45);
+
+      // Krampus's horned comfy armchair
+      drawSprite(ctx, CHAIR_SPRITE, CHAIR_PALETTE, 294, 72, 2.2);
+
+      // Broccoli Snack Table on the right
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(296, 134, 46, 22);
+      ctx.fillStyle = "#6f4518";
+      ctx.fillRect(298, 156, 6, 10);
+      ctx.fillRect(334, 156, 6, 10);
+      drawSprite(ctx, BROCCOLI_SPRITE, BROCCOLI_PALETTE, 304, 128, 2);
+      drawSprite(ctx, BROCCOLI_SPRITE, BROCCOLI_PALETTE, 320, 130, 2);
+      ctx.font = '4px "Press Start 2P", monospace';
+      ctx.fillStyle = "#b7e4c7";
+      ctx.fillText("BROCCOLI", 319, 124);
+
+      // Wooden Exit Door on the left wall
+      ctx.fillStyle = "#8d5524";
+      ctx.fillRect(4, 114, 24, 48);
+      ctx.strokeStyle = "#f4d35e";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(4, 114, 24, 48);
+      ctx.fillStyle = "#f4d35e";
+      ctx.fillRect(21, 138, 3, 3);
+      ctx.font = '5px "Press Start 2P", monospace';
+      ctx.fillStyle = "#ffe066";
+      ctx.fillText("EXIT", 16, 110);
+
+      // Depth-sorted kids inside Krampus's Home + Krampus
+      const renderables = [];
+
+      for (const hk of g.homeKids) {
+        renderables.push({
+          y: hk.y,
+          draw: () => {
+            const hopY = hk.hopTimer > 0 ? Math.sin((hk.hopTimer / 0.3) * Math.PI) * 8 : 0;
+            const frame = Math.floor(hk.animTimer) % 2 === 0 ? KID_WALK_1 : KID_WALK_2;
+            const drawX = Math.round(hk.x - 10);
+            const drawY = Math.round(hk.y - 22 - hopY);
+
+            ctx.fillStyle = "rgba(18, 10, 8, 0.32)";
+            ctx.fillRect(Math.round(hk.x - 6), Math.round(hk.y - 1), 12, 3);
+
+            drawSprite(ctx, frame, hk.outfit, drawX, drawY, 2, hk.facingLeft);
+
+            drawCaption(ctx, hk.quip, hk.x, drawY - 7, {
+              bg: "rgba(18, 22, 41, 0.92)",
+              color: "#fff3b0",
+              border: "#f4d35e",
+            });
+          },
+        });
+      }
+
+      const k = g.krampus;
+      renderables.push({
+        y: k.y,
+        draw: () => {
+          const hopOffset = k.hopTimer > 0 ? Math.sin((k.hopTimer / 0.22) * Math.PI) * 7 : 0;
+          const sprite =
+            k.grabTimer > 0
+              ? KRAMPUS_GRAB
+              : Math.floor(k.animTimer) % 2 === 0
+                ? KRAMPUS_WALK_1
+                : KRAMPUS_WALK_2;
+          const drawX = Math.round(k.x - 18);
+          const drawY = Math.round(k.y - 32 - hopOffset);
+
+          ctx.fillStyle = "rgba(18, 10, 8, 0.35)";
+          ctx.fillRect(Math.round(k.x - 11), Math.round(k.y - 1), 22, 4);
+          drawRainbowKrampus(ctx, sprite, drawX, drawY, 2, k.facingLeft, g.clock);
+        },
+      });
+
+      renderables.sort((a, b) => a.y - b.y);
+      for (const r of renderables) r.draw();
+
+      for (const p of g.particles) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      }
+
+      for (const pop of g.popups) {
+        drawPopupText(ctx, pop.text, pop.x, pop.y, pop.color);
       }
     }
 
@@ -588,7 +1186,13 @@ export default function App() {
       const g = stateRef.current;
       if (!canvas || !g) return;
       const ctx = canvas.getContext("2d");
+      ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
       ctx.imageSmoothingEnabled = false;
+
+      if (g.scene === "home") {
+        drawKrampusHome(ctx, g);
+        return;
+      }
 
       // Night Sky
       ctx.fillStyle = "#121629";
@@ -701,16 +1305,42 @@ export default function App() {
             }
 
             if (g.phase === "playing") {
-              ctx.font = '5px "Press Start 2P", monospace';
-              ctx.textAlign = "center";
               const tag = kid.panicTimer > 0 ? "RUN!" : kid.quip;
-              const tw = ctx.measureText(tag).width + 6;
-              const bx = Math.round(kid.x - tw / 2);
-              const by = drawY - (kid.isNice ? 16 : 10);
-              ctx.fillStyle = kid.isNice ? "rgba(255, 243, 176, 0.92)" : "rgba(18, 22, 41, 0.8)";
-              ctx.fillRect(bx, by, tw, 8);
-              ctx.fillStyle = kid.isNice ? "#121629" : "#ffffff";
-              ctx.fillText(tag, Math.round(kid.x), by + 6);
+              drawCaption(ctx, tag, kid.x, drawY - (kid.isNice ? 14 : 7), {
+                bg: kid.isNice ? "rgba(255, 248, 200, 0.96)" : "rgba(18, 22, 41, 0.92)",
+                color: kid.isNice ? "#121629" : "#ffffff",
+                border: kid.isNice ? "#f4d35e" : kid.panicTimer > 0 ? "#ff595e" : "#8ecae6",
+              });
+            }
+          },
+        });
+      }
+
+      // Feisty Guard Reindeer in the village
+      if (g.reindeer) {
+        const r = g.reindeer;
+        renderables.push({
+          y: r.y,
+          draw: () => {
+            const frame = Math.floor(r.animTimer) % 2 === 0 ? REINDEER_WALK_1 : REINDEER_WALK_2;
+            const palette = r.hitFlash > 0 ? REINDEER_HIT_PALETTE : REINDEER_PALETTE;
+            const drawX = Math.round(r.x - 18);
+            const drawY = Math.round(r.y - 26);
+
+            if (!r.defeated) {
+              ctx.fillStyle = "rgba(20, 30, 55, 0.28)";
+              ctx.fillRect(Math.round(r.x - 12), Math.round(r.y - 1), 24, 4);
+            }
+
+            drawSprite(ctx, frame, palette, drawX, drawY, 2, r.facingLeft);
+
+            if (!r.defeated && g.phase === "playing") {
+              const hearts = "♥".repeat(r.hp) + "♡".repeat(Math.max(0, r.maxHp - r.hp));
+              drawCaption(ctx, `${hearts} ${r.quip}`, r.x, drawY - 8, {
+                bg: "rgba(157, 2, 8, 0.94)",
+                color: "#fff3b0",
+                border: "#ff595e",
+              });
             }
           },
         });
@@ -750,14 +1380,18 @@ export default function App() {
             );
           });
 
-          drawSprite(ctx, sprite, KRAMPUS_PALETTE, drawX, drawY, 2, k.facingLeft);
+          drawRainbowKrampus(ctx, sprite, drawX, drawY, 2, k.facingLeft, g.clock);
 
           if (k.grabTimer > 0) {
-            ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
             const arcX = k.facingLeft ? drawX - 8 : drawX + 36;
-            ctx.fillRect(arcX, drawY + 12, 6, 3);
-            ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 17, 5, 3);
-            ctx.fillRect(arcX, drawY + 22, 6, 3);
+            ctx.fillStyle = "#ff3b5c";
+            ctx.fillRect(arcX, drawY + 11, 6, 3);
+            ctx.fillStyle = "#ffe600";
+            ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 15, 6, 3);
+            ctx.fillStyle = "#38e54d";
+            ctx.fillRect(arcX + (k.facingLeft ? -2 : 2), drawY + 19, 6, 3);
+            ctx.fillStyle = "#00d4ff";
+            ctx.fillRect(arcX, drawY + 23, 6, 3);
           }
         },
       });
@@ -770,13 +1404,8 @@ export default function App() {
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
       }
 
-      ctx.font = '6px "Press Start 2P", monospace';
-      ctx.textAlign = "center";
       for (const pop of g.popups) {
-        ctx.fillStyle = "#121629";
-        ctx.fillText(pop.text, Math.round(pop.x) + 1, Math.round(pop.y) + 1);
-        ctx.fillStyle = pop.color;
-        ctx.fillText(pop.text, Math.round(pop.x), Math.round(pop.y));
+        drawPopupText(ctx, pop.text, pop.x, pop.y, pop.color);
       }
 
       ctx.fillStyle = "#ffffff";
@@ -830,7 +1459,7 @@ export default function App() {
     <div style={styles.page}>
       <div style={styles.cabinet}>
         <header style={styles.hudBar}>
-          <div style={styles.titleBadge}>KRAMPUS SCOOP!</div>
+          <div style={styles.titleBadge}>KRAMPUS FIGHT!</div>
           <div style={styles.statsRow}>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>SCORE</span>
@@ -846,6 +1475,10 @@ export default function App() {
               >
                 {hud.basketCount}/{BASKET_CAPACITY}
               </span>
+            </div>
+            <div style={styles.statBox}>
+              <span style={styles.statLabel}>AT HOME</span>
+              <span style={{ ...styles.statValue, color: "#8ac926" }}>{hud.homeCount}</span>
             </div>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>{mode === "arcade" ? "TIME" : "SCOOPED"}</span>
@@ -867,17 +1500,18 @@ export default function App() {
         <div style={styles.screenWrap}>
           <canvas
             ref={canvasRef}
-            width={GAME_W}
-            height={GAME_H}
+            width={GAME_W * RENDER_SCALE}
+            height={GAME_H * RENDER_SCALE}
             onPointerDown={handleCanvasPointer}
             style={styles.canvas}
           />
 
           {phase === "title" && (
             <div style={styles.overlay}>
-              <h1 style={styles.overlayTitle}>KRAMPUS SCOOP!</h1>
+              <h1 style={styles.overlayTitle}>KRAMPUS FIGHT!</h1>
               <p style={styles.overlaySub}>
-                Scoop up the naughty kids into Krampus&apos;s basket and drop them at his sleigh!
+                Scoop up 3 naughty kids into Krampus&apos;s basket to take them to{" "}
+                <strong style={{ color: "#ffca3a" }}>Krampus&apos;s Home!</strong>
                 <br />
                 (Don&apos;t scoop the Nice Kids with golden halos!)
               </p>
@@ -925,9 +1559,27 @@ export default function App() {
           <div style={styles.footerActions}>
             {phase === "playing" && (
               <>
-                <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
-                  SCOOP! (SPACE)
-                </button>
+                {scene === "home" ? (
+                  <>
+                    <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
+                      RING BELL! (SPACE)
+                    </button>
+                    <button type="button" onClick={returnToVillage} style={styles.primarySmallBtn}>
+                      BACK TO VILLAGE!
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
+                      SCOOP! (SPACE)
+                    </button>
+                    {hud.homeCount > 0 && (
+                      <button type="button" onClick={enterKrampusHome} style={styles.smallBtn}>
+                        VISIT HOME ({hud.homeCount})
+                      </button>
+                    )}
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={() => startGame(mode === "arcade" ? "endless" : "arcade")}
@@ -978,10 +1630,12 @@ const styles = {
     borderBottom: "3px solid #2d3659",
   },
   titleBadge: {
-    color: "#ff595e",
+    background:
+      "linear-gradient(90deg, #ff3b5c, #ff8800, #ffe600, #38e54d, #00d4ff, #c77dff)",
+    WebkitBackgroundClip: "text",
+    WebkitTextFillColor: "transparent",
     fontSize: "14px",
     letterSpacing: "1px",
-    textShadow: "2px 2px 0 #370617",
   },
   statsRow: {
     display: "flex",
@@ -1105,6 +1759,16 @@ const styles = {
     background: "#e63946",
     color: "#ffffff",
     border: "2px solid #ffb3c1",
+    borderRadius: "6px",
+    cursor: "pointer",
+  },
+  primarySmallBtn: {
+    fontFamily: pixelFont,
+    fontSize: "8px",
+    padding: "8px 11px",
+    background: "#2d6a4f",
+    color: "#fff3b0",
+    border: "2px solid #95d5b2",
     borderRadius: "6px",
     cursor: "pointer",
   },
