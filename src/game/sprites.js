@@ -542,3 +542,100 @@ export const SLEEPING_KID_HEAD = [
   ".SSooSS.",
   "..SSSS..",
 ];
+
+// Creepy Lair Sprites!
+// Dangling Pixel Spider (7x5)
+export const SPIDER_SPRITE = [
+  "P..P..P",
+  ".PPRPP.",
+  "..PPP..",
+  ".PP.PP.",
+  "P.....P",
+];
+
+export const SPIDER_PALETTE = {
+  P: "#11111b",
+  R: "#ff1e42",
+};
+
+// Fluttering Pixel Bat (9x5)
+export const BAT_1 = [
+  "P.......P",
+  "PP.PPP.PP",
+  "PPPPRPPPP",
+  ".PP.P.PP.",
+];
+
+export const BAT_2 = [
+  "...PPP...",
+  ".PPPRPPP.",
+  "PP..P..PP",
+  "P.......P",
+];
+
+export const BAT_PALETTE = {
+  P: "#241b35",
+  R: "#ff3b5c",
+};
+
+// Bubbling Witch/Krampus Cauldron (12x10)
+export const CAULDRON_SPRITE = [
+  "..g..gg..g..",
+  ".GGGGGGGGGG.",
+  "CCCCCCCCCCCC",
+  ".CCCCCCCCCC.",
+  ".CCcCCCCcCC.",
+  ".CCCCCCCCCC.",
+  "..CCCCCCCC..",
+  "...CC..CC...",
+];
+
+export const CAULDRON_PALETTE = {
+  G: "#38e54d",
+  g: "#9ef01a",
+  C: "#2b2d42",
+  c: "#4a4e69",
+};
+
+// Flickering Wall Torch (5x9)
+export const TORCH_1 = [
+  "..Y..",
+  ".OYO.",
+  ".ORO.",
+  "..B..",
+  "..B..",
+  "..B..",
+  "..B..",
+];
+
+export const TORCH_2 = [
+  ".Y...",
+  ".OYO.",
+  "..RO.",
+  "..B..",
+  "..B..",
+  "..B..",
+  "..B..",
+];
+
+export const TORCH_PALETTE = {
+  Y: "#ccff33",
+  O: "#38e54d",
+  R: "#00b4d8",
+  B: "#5c371e",
+};
+
+// Tiny Decorative Pixel Skull (7x7)
+export const SKULL_SPRITE = [
+  ".WWWWW.",
+  "WWWWWWW",
+  "WPWWWPW",
+  "WWWWWWW",
+  ".WWPWW.",
+  ".W.W.W.",
+];
+
+export const SKULL_PALETTE = {
+  W: "#e2e8f0",
+  P: "#121629",
+};

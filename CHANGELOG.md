@@ -41,3 +41,6 @@ A running log of all the silly ideas we've added to our website!
   - Each kid now has a green chore progress bar—once they finish sweeping, mopping, brushing their teeth, or chomping broccoli, they yell *"CHORE DONE! BEDTIME!"*, walk over to a bed, tuck themselves under the blanket with sleepy closed eyes, and drift off with floating `Zzz` bubbles and a gentle bedtime chime!
 - **Installable Mobile App (PWA)!**
   - Turned **Krampus Fight!** into a full Progressive Web App with custom Rainbow Krampus pixel-art app icons, a Web App Manifest, iOS Home Screen support, and offline caching so you can add it right to an iPhone or Android home screen!
+- **Creepier Krampus's Lair!**
+  - Transformed Krampus's cabin into a spooky dungeon **KRAMPUS'S LAIR** with dark stone brick walls, hanging iron chains, cracked cobblestones, eerie green-flame wall torches, and a skull-flanked banner!
+  - Added blinking glowing eyes peeking out of the shadows, dangling pixel spiders on corner cobwebs, fluttering ceiling bats, a bubbling neon-green cauldron, and occasional lightning flashes outside the barred dungeon window!

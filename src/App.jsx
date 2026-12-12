@@ -2,12 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import changelogRaw from "../CHANGELOG.md?raw";
 import {
   BASKET_KID_HEAD,
+  BAT_1,
+  BAT_2,
+  BAT_PALETTE,
   BED_PALETTES,
   BED_SPRITE,
   BROCCOLI_PALETTE,
   BROCCOLI_SPRITE,
   BROOM_PALETTE,
   BROOM_SPRITE,
+  CAULDRON_PALETTE,
+  CAULDRON_SPRITE,
   CHAIR_PALETTE,
   CHAIR_SPRITE,
   COTTAGE,
@@ -34,13 +39,20 @@ import {
   REINDEER_PALETTE,
   REINDEER_WALK_1,
   REINDEER_WALK_2,
+  SKULL_PALETTE,
+  SKULL_SPRITE,
   SLEIGH,
   SLEIGH_PALETTE,
   SLEEPING_KID_HEAD,
+  SPIDER_PALETTE,
+  SPIDER_SPRITE,
   STOCKING_PALETTE,
   STOCKING_SPRITE,
   TOOTHBRUSH_PALETTE,
   TOOTHBRUSH_SPRITE,
+  TORCH_1,
+  TORCH_2,
+  TORCH_PALETTE,
   drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
@@ -1394,67 +1406,126 @@ export default function App() {
     }
 
     function drawKrampusHome(ctx, g) {
-      // Cozy log-cabin wall
-      ctx.fillStyle = "#3b2316";
+      // Occasional eerie lightning flash outside the dungeon window
+      const lightningFlash = Math.sin(g.clock * 1.1) > 0.985 || Math.sin(g.clock * 0.73 + 2.1) > 0.99;
+
+      // Dark stone dungeon walls
+      ctx.fillStyle = "#161321";
       ctx.fillRect(0, 0, GAME_W, 84);
-      ctx.fillStyle = "#4f2f1e";
-      for (let y = 6; y < 80; y += 12) {
-        ctx.fillRect(0, y, GAME_W, 8);
+      ctx.fillStyle = "#221d33";
+      for (let row = 0; row < 7; row++) {
+        const y = 4 + row * 11;
+        const offset = (row % 2) * 12;
+        for (let x = -12 + offset; x < GAME_W; x += 24) {
+          ctx.fillRect(x, y, 21, 9);
+        }
       }
-      // Trim board
-      ctx.fillStyle = "#26150c";
+      // Creepy stone trim & hanging iron chains
+      ctx.fillStyle = "#0e0b16";
       ctx.fillRect(0, 82, GAME_W, 4);
-
-      // Warm wooden floor planks
-      ctx.fillStyle = "#6e4427";
-      ctx.fillRect(0, 86, GAME_W, GAME_H - 86);
-      ctx.fillStyle = "#5c371e";
-      for (let y = 98; y < GAME_H; y += 14) {
-        ctx.fillRect(0, y, GAME_W, 2);
+      ctx.fillStyle = "#4a4e69";
+      for (const cx of [14, 106, 254, 344]) {
+        for (let cy = 4; cy < 48; cy += 6) {
+          ctx.fillRect(cx, cy, 2, 4);
+        }
       }
 
-      // Cozy purple & crimson Krampus living room rug
-      ctx.fillStyle = "#4a1942";
-      ctx.fillRect(92, 114, 198, 76);
-      ctx.strokeStyle = "#f4d35e";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(96, 118, 190, 68);
+      // Cold cracked cobblestone dungeon floor
+      ctx.fillStyle = "#242038";
+      ctx.fillRect(0, 86, GAME_W, GAME_H - 86);
+      ctx.fillStyle = "#1b172b";
+      for (let y = 96; y < GAME_H; y += 16) {
+        ctx.fillRect(0, y, GAME_W, 2);
+        for (let x = ((y / 16) % 2) * 14; x < GAME_W; x += 28) {
+          ctx.fillRect(x, y - 14, 2, 14);
+        }
+      }
 
-      // Snowy window showing the night sky outside
-      ctx.fillStyle = "#121629";
+      // Tattered spooky crimson & violet lair rug
+      ctx.fillStyle = "#310a2a";
+      ctx.fillRect(92, 118, 198, 72);
+      ctx.strokeStyle = "#7b2cbf";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(96, 122, 190, 64);
+
+      // Corner cobwebs!
+      ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+      ctx.lineWidth = 1;
+      for (const [wx, dir] of [[0, 1], [GAME_W, -1]]) {
+        ctx.beginPath();
+        ctx.moveTo(wx, 0); ctx.lineTo(wx + dir * 28, 22);
+        ctx.moveTo(wx, 0); ctx.lineTo(wx + dir * 18, 30);
+        ctx.moveTo(wx, 12); ctx.lineTo(wx + dir * 24, 10);
+        ctx.moveTo(wx + dir * 12, 0); ctx.lineTo(wx + dir * 10, 24);
+        ctx.stroke();
+      }
+
+      // Dangling pixel spiders bobbing on silk threads
+      for (const [sx, phase] of [[22, 0], [334, 2.2]]) {
+        const dropY = 14 + Math.round(Math.sin(g.clock * 1.6 + phase) * 8);
+        ctx.fillStyle = "rgba(226, 232, 240, 0.45)";
+        ctx.fillRect(sx + 5, 0, 1, dropY + 2);
+        drawSprite(ctx, SPIDER_SPRITE, SPIDER_PALETTE, sx, dropY, 1.5);
+      }
+
+      // Barred dungeon window with moon & occasional lightning flash!
+      ctx.fillStyle = lightningFlash ? "#d8f3ff" : "#0b0d1a";
       ctx.fillRect(24, 18, 44, 34);
-      ctx.fillStyle = "#fff3b0";
-      ctx.fillRect(54, 24, 6, 6);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(24, 46, 44, 6);
-      ctx.strokeStyle = "#8d5524";
+      if (!lightningFlash) {
+        ctx.fillStyle = "#e9d884";
+        ctx.fillRect(52, 23, 8, 8);
+      }
+      ctx.strokeStyle = "#4a4e69";
       ctx.lineWidth = 3;
       ctx.strokeRect(24, 18, 44, 34);
-      ctx.fillStyle = "#8d5524";
-      ctx.fillRect(45, 18, 2, 34);
-      ctx.fillRect(24, 34, 44, 2);
+      // Iron prison bars across window
+      ctx.fillStyle = "#343a40";
+      for (let bx = 34; bx < 66; bx += 10) {
+        ctx.fillRect(bx, 18, 2, 34);
+      }
 
-      // Wall banner: KRAMPUS'S HOME
-      ctx.fillStyle = "#6a040f";
-      ctx.fillRect(114, 10, 132, 16);
-      ctx.strokeStyle = "#f4d35e";
+      // Blinking glowing red eyes peeking out from shadowed wall crevices!
+      const eyesOpen = Math.sin(g.clock * 1.4) > -0.75;
+      if (eyesOpen) {
+        ctx.fillStyle = "#ff1e42";
+        ctx.fillRect(82, 26, 3, 2);
+        ctx.fillRect(88, 26, 3, 2);
+        ctx.fillStyle = "#9ef01a";
+        ctx.fillRect(272, 62, 3, 2);
+        ctx.fillRect(278, 62, 3, 2);
+      }
+
+      // Flickering eerie green-flame wall torches!
+      const torchSprite = Math.floor(g.clock * 9) % 2 === 0 ? TORCH_1 : TORCH_2;
+      drawSprite(ctx, torchSprite, TORCH_PALETTE, 118, 40, 2);
+      drawSprite(ctx, torchSprite, TORCH_PALETTE, 230, 40, 2);
+      ctx.fillStyle = "rgba(56, 229, 77, 0.12)";
+      ctx.fillRect(110, 34, 24, 24);
+      ctx.fillRect(222, 34, 24, 24);
+
+      // Spooky Wall Banner: KRAMPUS'S LAIR flanked by pixel skulls
+      ctx.fillStyle = "#370617";
+      ctx.fillRect(108, 8, 144, 18);
+      ctx.strokeStyle = "#ff3b5c";
       ctx.lineWidth = 1;
-      ctx.strokeRect(114.5, 10.5, 131, 15);
+      ctx.strokeRect(108.5, 8.5, 143, 17);
+      drawSprite(ctx, SKULL_SPRITE, SKULL_PALETTE, 113, 12, 1.3);
+      drawSprite(ctx, SKULL_SPRITE, SKULL_PALETTE, 237, 12, 1.3);
       ctx.font = 'bold 6px "Press Start 2P", monospace';
       ctx.textAlign = "center";
-      ctx.fillStyle = "#fff3b0";
-      ctx.fillText("KRAMPUS'S HOME", 180, 21);
+      ctx.fillStyle = "#ffccd5";
+      ctx.fillText("KRAMPUS'S LAIR", 180, 20);
 
-      // Crackling animated pixel fireplace in center
+      // Crackling gothic fireplace in center with eerie flickering glow
       const fireSprite = Math.floor(g.clock * 7) % 2 === 0 ? FIREPLACE_1 : FIREPLACE_2;
       drawSprite(ctx, fireSprite, FIREPLACE_PALETTE, 146, 36, 2.2);
 
-      // Warm firelight glow on the floor
+      // Eerie flickering firelight on the cobblestones
       ctx.fillStyle =
         Math.floor(g.clock * 7) % 2 === 0
-          ? "rgba(255, 183, 3, 0.14)"
-          : "rgba(255, 123, 0, 0.10)";
-      ctx.fillRect(142, 86, 68, 26);
+          ? "rgba(255, 70, 50, 0.18)"
+          : "rgba(180, 30, 60, 0.12)";
+      ctx.fillRect(140, 86, 72, 28);
 
       // Hanging stockings stuffed with coal along the mantle!
       drawSprite(ctx, STOCKING_SPRITE, STOCKING_PALETTE, 149, 44, 1.5);
@@ -1462,7 +1533,7 @@ export default function App() {
       drawSprite(ctx, STOCKING_SPRITE, STOCKING_PALETTE, 183, 44, 1.5);
 
       // High out-of-reach Cookie Jar shelf on the right
-      ctx.fillStyle = "#8d5524";
+      ctx.fillStyle = "#4a4e69";
       ctx.fillRect(268, 34, 56, 4);
       ctx.fillStyle = "#caf0f8";
       ctx.fillRect(284, 18, 16, 16);
@@ -1472,35 +1543,60 @@ export default function App() {
       ctx.fillRect(287, 25, 4, 4);
       ctx.fillRect(293, 27, 4, 4);
       ctx.font = '4px "Press Start 2P", monospace';
-      ctx.fillStyle = "#fff3b0";
+      ctx.fillStyle = "#ffccd5";
       ctx.fillText("COOKIES", 296, 45);
 
-      // Krampus's horned comfy armchair
+      // Krampus's horned throne armchair
       drawSprite(ctx, CHAIR_SPRITE, CHAIR_PALETTE, 294, 72, 2.2);
 
+      // Bubbling neon-green cauldron next to the broccoli table!
+      drawSprite(ctx, CAULDRON_SPRITE, CAULDRON_PALETTE, 306, 102, 2);
+      const bubbleY = Math.round((g.clock * 14) % 10);
+      ctx.fillStyle = "#9ef01a";
+      ctx.fillRect(314, 101 - bubbleY, 2, 2);
+      ctx.fillRect(321, 98 - ((bubbleY + 5) % 10), 2, 2);
+
       // Broccoli Snack Table on the right
-      ctx.fillStyle = "#8d5524";
+      ctx.fillStyle = "#3d2c2e";
       ctx.fillRect(296, 134, 46, 22);
-      ctx.fillStyle = "#6f4518";
+      ctx.fillStyle = "#2b2129";
       ctx.fillRect(298, 156, 6, 10);
       ctx.fillRect(334, 156, 6, 10);
       drawSprite(ctx, BROCCOLI_SPRITE, BROCCOLI_PALETTE, 304, 128, 2);
       drawSprite(ctx, BROCCOLI_SPRITE, BROCCOLI_PALETTE, 320, 130, 2);
       ctx.font = '4px "Press Start 2P", monospace';
-      ctx.fillStyle = "#b7e4c7";
+      ctx.fillStyle = "#9ef01a";
       ctx.fillText("BROCCOLI", 319, 124);
 
-      // Wooden Exit Door on the left wall
-      ctx.fillStyle = "#8d5524";
+      // Heavy iron-bound Dungeon Exit Door on the left wall
+      ctx.fillStyle = "#3b2316";
       ctx.fillRect(4, 114, 24, 48);
-      ctx.strokeStyle = "#f4d35e";
+      ctx.fillStyle = "#2b2d42";
+      ctx.fillRect(4, 126, 24, 3);
+      ctx.fillRect(4, 146, 24, 3);
+      ctx.strokeStyle = "#ff3b5c";
       ctx.lineWidth = 2;
       ctx.strokeRect(4, 114, 24, 48);
       ctx.fillStyle = "#f4d35e";
       ctx.fillRect(21, 138, 3, 3);
       ctx.font = '5px "Press Start 2P", monospace';
-      ctx.fillStyle = "#ffe066";
+      ctx.fillStyle = "#ffccd5";
       ctx.fillText("EXIT", 16, 110);
+
+      // Fluttering pixel bats flying near the rafters!
+      const batSprite = Math.floor(g.clock * 10) % 2 === 0 ? BAT_1 : BAT_2;
+      const bat1X = Math.round((g.clock * 28) % (GAME_W + 30)) - 15;
+      const bat1Y = 26 + Math.round(Math.sin(g.clock * 4) * 5);
+      drawSprite(ctx, batSprite, BAT_PALETTE, bat1X, bat1Y, 1.5);
+      const bat2X = GAME_W - Math.round((g.clock * 20 + 140) % (GAME_W + 30)) + 15;
+      const bat2Y = 14 + Math.round(Math.cos(g.clock * 3.5) * 4);
+      drawSprite(ctx, batSprite, BAT_PALETTE, bat2X, bat2Y, 1.4, true);
+
+      // Subtle lightning illumination wash across the dungeon
+      if (lightningFlash) {
+        ctx.fillStyle = "rgba(216, 243, 255, 0.14)";
+        ctx.fillRect(0, 0, GAME_W, GAME_H);
+      }
 
       // Cozy pixel beds along the back wall for kids after they finish chores!
       for (const bed of HOME_BEDS) {
