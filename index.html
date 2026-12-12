@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>Krampus Fight! — Pixel Game</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -73,10 +76,80 @@
       }
       body {
         margin: 0;
-        min-height: 100vh;
-        background: var(--cp-bg);
+        min-height: 100dvh;
+        background: #0d1121;
         color: var(--cp-text);
         font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+      }
+
+      /* Responsive Mobile Portrait tweaks */
+      .kf-touch-pad {
+        display: none;
+      }
+      @media (max-width: 680px), (hover: none) and (pointer: coarse) {
+        .kf-page {
+          padding: 6px !important;
+          align-items: flex-start !important;
+        }
+        .kf-cabinet {
+          border-width: 2px !important;
+          border-radius: 10px !important;
+        }
+        .kf-hud {
+          padding: 8px 10px !important;
+          gap: 8px !important;
+        }
+        .kf-title-badge {
+          font-size: 11px !important;
+          width: 100%;
+          text-align: center;
+        }
+        .kf-stats-row {
+          width: 100%;
+          justify-content: space-between !important;
+          gap: 6px !important;
+        }
+        .kf-stat-value {
+          font-size: 10px !important;
+        }
+        .kf-overlay {
+          padding: 12px !important;
+          gap: 10px !important;
+        }
+        .kf-overlay-sub {
+          font-size: 8px !important;
+          line-height: 1.6 !important;
+        }
+        .kf-controls-hint {
+          display: none;
+        }
+        .kf-legend,
+        .kf-desktop-only {
+          display: none !important;
+        }
+        .kf-footer {
+          padding: 8px 10px !important;
+          justify-content: center !important;
+        }
+        .kf-footer-actions {
+          width: 100%;
+          justify-content: center !important;
+          flex-wrap: wrap;
+        }
+        .kf-touch-pad {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 14px 14px;
+          background: #101426;
+          border-top: 2px solid #2d3659;
+          touch-action: none;
+        }
       }
     </style>
   </head>

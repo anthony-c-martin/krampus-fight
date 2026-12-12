@@ -421,6 +421,7 @@ export default function App() {
   }
 
   function startGame(nextMode = mode) {
+    sfx.unlock();
     setMode(nextMode);
     const prevHigh = stateRef.current?.highScore ?? hud.highScore;
     stateRef.current = initGameState(nextMode, prevHigh);
@@ -439,6 +440,7 @@ export default function App() {
   }
 
   function triggerScoop() {
+    sfx.unlock();
     const g = stateRef.current;
     if (!g || g.phase !== "playing" || g.flyingHome) return;
     const k = g.krampus;
@@ -646,6 +648,19 @@ export default function App() {
   useEffect(() => {
     mutedRef.current = muted;
   }, [muted]);
+
+  // Unlock iOS Safari Web Audio on the very first touch/click anywhere
+  useEffect(() => {
+    const unlock = () => sfx.unlock();
+    window.addEventListener("touchstart", unlock, { passive: true });
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("click", unlock, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", unlock);
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("click", unlock);
+    };
+  }, []);
 
   useEffect(() => {
     function onKeyDown(e) {
@@ -974,14 +989,14 @@ export default function App() {
           }
         }
       } else {
-        // Walking to the parked sleigh hops Krampus in to FLY!
+        // Walking onto the Sleigh Pad hops Krampus into the Flying Sleigh (or flies home if already flying with kids!)
         const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
-        if (!k.inSleigh && k.sleighCooldown <= 0 && sleighDist < 34) {
-          if (k.basket.length > 0) {
+        if (sleighDist < 36 && k.sleighCooldown <= 0) {
+          if (!k.inSleigh) {
+            toggleSleigh();
+          } else if (k.basket.length > 0) {
             startFlightHome();
             return;
-          } else {
-            toggleSleigh();
           }
         }
 
@@ -1562,8 +1577,12 @@ export default function App() {
           } else {
             ctx.font = 'bold 5px "Press Start 2P", monospace';
             ctx.textAlign = "center";
-            ctx.fillStyle = "#0096c7";
-            ctx.fillText("SLEIGH PAD", g.sleigh.x + 24, g.sleigh.y + 14);
+            ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#0096c7";
+            ctx.fillText(
+              g.krampus.basket.length > 0 ? "FLY HOME!" : "SLEIGH PAD",
+              g.sleigh.x + 26,
+              g.sleigh.y + 14,
+            );
           }
         },
       });
@@ -1733,6 +1752,7 @@ export default function App() {
   }, []);
 
   function handleCanvasPointer(e) {
+    sfx.unlock();
     if (!stateRef.current || stateRef.current.phase !== "playing") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1740,33 +1760,68 @@ export default function App() {
     const x = ((e.clientX - rect.left) / rect.width) * GAME_W;
     const y = ((e.clientY - rect.top) / rect.height) * GAME_H;
 
-    const k = stateRef.current.krampus;
+    const g = stateRef.current;
+    const k = g.krampus;
+
+    // Inside Krampus's Home, tapping the left EXIT door walks straight out
+    if (g.scene === "home" && x < 44 && y > 106 && y < 170) {
+      pointerTargetRef.current = { x: 26, y: 142, autoScoop: false };
+      return;
+    }
+
+    // In the village, tapping the Sleigh Pad walks/flies straight to it
+    if (g.scene === "village" && x < 64 && y > 108 && y < 162) {
+      pointerTargetRef.current = { x: g.sleigh.x + 28, y: g.sleigh.y + 14, autoScoop: false };
+      return;
+    }
+
     const dist = Math.hypot(x - k.x, y - k.y);
-    if (dist < 30) {
+    if (dist < 32) {
       k.facingLeft = x < k.x;
       triggerScoop();
     } else {
       pointerTargetRef.current = {
         x: Math.max(24, Math.min(GAME_W - 22, x)),
-        y: Math.max(YARD_TOP, Math.min(YARD_BOTTOM, y)),
-        autoScoop: x > 62,
+        y: Math.max(g.scene === "home" ? 96 : k.inSleigh ? 44 : YARD_TOP, Math.min(YARD_BOTTOM, y)),
+        autoScoop: true,
       };
     }
   }
 
+  function bindTouchKey(code) {
+    return {
+      onPointerDown: (e) => {
+        e.preventDefault();
+        sfx.unlock();
+        keysRef.current.add(code);
+      },
+      onPointerUp: (e) => {
+        e.preventDefault();
+        keysRef.current.delete(code);
+      },
+      onPointerLeave: () => keysRef.current.delete(code),
+      onPointerCancel: () => keysRef.current.delete(code),
+    };
+  }
+
   return (
-    <div style={styles.page}>
-      <div style={styles.cabinet}>
-        <header style={styles.hudBar}>
-          <div style={styles.titleBadge}>KRAMPUS FIGHT!</div>
-          <div style={styles.statsRow}>
+    <div className="kf-page" style={styles.page}>
+      <div className="kf-cabinet" style={styles.cabinet}>
+        <header className="kf-hud" style={styles.hudBar}>
+          <div className="kf-title-badge" style={styles.titleBadge}>
+            KRAMPUS FIGHT!
+          </div>
+          <div className="kf-stats-row" style={styles.statsRow}>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>SCORE</span>
-              <span style={styles.statValue}>{String(hud.score).padStart(5, "0")}</span>
+              <span className="kf-stat-value" style={styles.statValue}>
+                {String(hud.score).padStart(5, "0")}
+              </span>
             </div>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>BASKET</span>
               <span
+                className="kf-stat-value"
                 style={{
                   ...styles.statValue,
                   color: hud.basketCount >= BASKET_CAPACITY ? "#ffca3a" : "#ff6b9d",
@@ -1777,17 +1832,22 @@ export default function App() {
             </div>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>AT HOME</span>
-              <span style={{ ...styles.statValue, color: "#8ac926" }}>{hud.homeCount}</span>
+              <span className="kf-stat-value" style={{ ...styles.statValue, color: "#8ac926" }}>
+                {hud.homeCount}
+              </span>
             </div>
             <div style={styles.statBox}>
               <span style={styles.statLabel}>{mode === "arcade" ? "TIME" : "SCOOPED"}</span>
-              <span style={styles.statValue}>
+              <span className="kf-stat-value" style={styles.statValue}>
                 {mode === "arcade" ? `${hud.timeLeft}s` : hud.scoopedTotal}
               </span>
             </div>
             <button
               type="button"
-              onClick={() => setShowIdeas(true)}
+              onClick={() => {
+                sfx.unlock();
+                setShowIdeas(true);
+              }}
               style={styles.ideasBtn}
               title="See all of Isla's silly ideas!"
             >
@@ -1795,7 +1855,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setMuted((m) => !m)}
+              onClick={() => {
+                sfx.unlock();
+                setMuted((m) => !m);
+              }}
               style={styles.smallBtn}
               title={muted ? "Unmute 8-bit sounds" : "Mute 8-bit sounds"}
             >
@@ -1814,9 +1877,9 @@ export default function App() {
           />
 
           {phase === "title" && (
-            <div style={styles.overlay}>
+            <div className="kf-overlay" style={styles.overlay}>
               <h1 style={styles.overlayTitle}>KRAMPUS FIGHT!</h1>
-              <p style={styles.overlaySub}>
+              <p className="kf-overlay-sub" style={styles.overlaySub}>
                 Scoop up 3 naughty kids into Krampus&apos;s basket to take them to{" "}
                 <strong style={{ color: "#ffca3a" }}>Krampus&apos;s Home!</strong>
                 <br />
@@ -1830,16 +1893,16 @@ export default function App() {
                   ENDLESS FREE PLAY
                 </button>
               </div>
-              <p style={styles.controlsHint}>
+              <p className="kf-controls-hint" style={styles.controlsHint}>
                 MOVE: Arrow Keys / WASD / Click Snow &nbsp;•&nbsp; SCOOP: SPACE or Click Kid
               </p>
             </div>
           )}
 
           {phase === "gameover" && (
-            <div style={styles.overlay}>
+            <div className="kf-overlay" style={styles.overlay}>
               <h2 style={styles.overlayTitle}>TIME&apos;S UP!</h2>
-              <p style={styles.overlaySub}>
+              <p className="kf-overlay-sub" style={styles.overlaySub}>
                 Naughty Kids Scooped: <strong style={{ color: "#ffca3a" }}>{hud.scoopedTotal}</strong>
                 <br />
                 Final Score: <strong style={{ color: "#8ac926" }}>{hud.score}</strong> &nbsp;|&nbsp;
@@ -1855,6 +1918,7 @@ export default function App() {
               </div>
             </div>
           )}
+
           {showIdeas && (
             <div style={styles.ideasOverlay} onClick={() => setShowIdeas(false)}>
               <div style={styles.ideasModal} onClick={(e) => e.stopPropagation()}>
@@ -1887,34 +1951,133 @@ export default function App() {
           )}
         </div>
 
-        <footer style={styles.footer}>
-          <div style={styles.controlsLegend}>
-            <span>ARROWS / WASD: Move</span>
-            <span>SPACE: Scoop / Bonk</span>
-            <span>F: Fly Sleigh!</span>
+        {/* Thumb-friendly on-screen controller for mobile portrait mode */}
+        {phase === "playing" && (
+          <div className="kf-touch-pad">
+            <div style={styles.dpad}>
+              <div />
+              <button type="button" style={styles.dpadBtn} {...bindTouchKey("ArrowUp")}>
+                ▲
+              </button>
+              <div />
+              <button type="button" style={styles.dpadBtn} {...bindTouchKey("ArrowLeft")}>
+                ◀
+              </button>
+              <div style={styles.dpadCenter} />
+              <button type="button" style={styles.dpadBtn} {...bindTouchKey("ArrowRight")}>
+                ▶
+              </button>
+              <div />
+              <button type="button" style={styles.dpadBtn} {...bindTouchKey("ArrowDown")}>
+                ▼
+              </button>
+              <div />
+            </div>
+
+            <div style={styles.touchActions}>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  triggerScoop();
+                }}
+                style={styles.touchScoopBtn}
+              >
+                {scene === "home" ? "RING BELL!" : "SCOOP / BONK!"}
+              </button>
+              {scene === "home" ? (
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    returnToVillage();
+                  }}
+                  style={styles.touchSecondaryBtn}
+                >
+                  BACK TO VILLAGE
+                </button>
+              ) : (
+                <div style={styles.touchSubRow}>
+                  <button
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      toggleSleigh();
+                    }}
+                    style={styles.touchFlyBtn}
+                  >
+                    {inSleigh ? "LAND" : "FLY!"}
+                  </button>
+                  {hud.basketCount > 0 && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        startFlightHome();
+                      }}
+                      style={styles.touchHomeBtn}
+                    >
+                      HOME ({hud.basketCount})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-          <div style={styles.footerActions}>
+        )}
+
+        <footer className="kf-footer" style={styles.footer}>
+          <div className="kf-legend" style={styles.controlsLegend}>
+            <span>ARROWS: Move (Walk to Sleigh to Fly!)</span>
+            <span>SPACE: Scoop / Bonk / Ring Bell</span>
+          </div>
+          <div className="kf-footer-actions" style={styles.footerActions}>
             {phase === "playing" && (
               <>
                 {scene === "home" ? (
                   <>
-                    <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
+                    <button
+                      type="button"
+                      onClick={triggerScoop}
+                      className="kf-desktop-only"
+                      style={styles.scoopBtn}
+                    >
                       RING BELL! (SPACE)
                     </button>
-                    <button type="button" onClick={returnToVillage} style={styles.primarySmallBtn}>
+                    <button
+                      type="button"
+                      onClick={returnToVillage}
+                      className="kf-desktop-only"
+                      style={styles.primarySmallBtn}
+                    >
                       BACK TO VILLAGE!
                     </button>
                   </>
                 ) : (
                   <>
-                    <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
+                    <button
+                      type="button"
+                      onClick={triggerScoop}
+                      className="kf-desktop-only"
+                      style={styles.scoopBtn}
+                    >
                       SCOOP! (SPACE)
                     </button>
-                    <button type="button" onClick={toggleSleigh} style={styles.flyBtn}>
-                      {inSleigh ? "LAND SLEIGH (F)" : "FLY SLEIGH! (F)"}
+                    <button
+                      type="button"
+                      onClick={toggleSleigh}
+                      className="kf-desktop-only"
+                      style={styles.flyBtn}
+                    >
+                      {inSleigh ? "LAND SLEIGH" : "FLY SLEIGH!"}
                     </button>
                     {hud.basketCount > 0 && (
-                      <button type="button" onClick={startFlightHome} style={styles.primarySmallBtn}>
+                      <button
+                        type="button"
+                        onClick={startFlightHome}
+                        className="kf-desktop-only"
+                        style={styles.primarySmallBtn}
+                      >
                         FLY HOME! ({hud.basketCount})
                       </button>
                     )}
@@ -2138,19 +2301,19 @@ const styles = {
     cursor: "pointer",
   },
   ideasOverlay: {
-    position: "absolute",
+    position: "fixed",
     inset: 0,
     background: "rgba(10, 14, 28, 0.88)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     padding: "16px",
-    zIndex: 10,
+    zIndex: 50,
   },
   ideasModal: {
     width: "100%",
     maxWidth: "660px",
-    maxHeight: "100%",
+    maxHeight: "85dvh",
     background: "#181d33",
     border: "3px solid #c77dff",
     borderRadius: "10px",
@@ -2198,6 +2361,88 @@ const styles = {
     fontSize: "12px",
     color: "#e2e8f0",
     lineHeight: 1.45,
+  },
+  dpad: {
+    display: "grid",
+    gridTemplateColumns: "46px 46px 46px",
+    gridTemplateRows: "46px 46px 46px",
+    gap: "4px",
+    flexShrink: 0,
+  },
+  dpadBtn: {
+    fontFamily: pixelFont,
+    fontSize: "16px",
+    background: "#232c4d",
+    color: "#fff3b0",
+    border: "2px solid #4c5c96",
+    borderRadius: "8px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    touchAction: "none",
+    cursor: "pointer",
+  },
+  dpadCenter: {
+    background: "#181d33",
+    borderRadius: "6px",
+  },
+  touchActions: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+    maxWidth: "190px",
+  },
+  touchScoopBtn: {
+    fontFamily: pixelFont,
+    fontSize: "10px",
+    padding: "16px 10px",
+    background: "#e63946",
+    color: "#ffffff",
+    border: "3px solid #ffb3c1",
+    borderRadius: "10px",
+    boxShadow: "0 4px 0 #6a040f",
+    touchAction: "none",
+    cursor: "pointer",
+  },
+  touchSubRow: {
+    display: "flex",
+    gap: "8px",
+  },
+  touchFlyBtn: {
+    flex: 1,
+    fontFamily: pixelFont,
+    fontSize: "9px",
+    padding: "12px 8px",
+    background: "#0077b6",
+    color: "#ffffff",
+    border: "2px solid #90e0ef",
+    borderRadius: "8px",
+    touchAction: "none",
+    cursor: "pointer",
+  },
+  touchHomeBtn: {
+    flex: 1,
+    fontFamily: pixelFont,
+    fontSize: "8px",
+    padding: "12px 6px",
+    background: "#2d6a4f",
+    color: "#fff3b0",
+    border: "2px solid #95d5b2",
+    borderRadius: "8px",
+    touchAction: "none",
+    cursor: "pointer",
+  },
+  touchSecondaryBtn: {
+    fontFamily: pixelFont,
+    fontSize: "9px",
+    padding: "12px 8px",
+    background: "#2d6a4f",
+    color: "#fff3b0",
+    border: "2px solid #95d5b2",
+    borderRadius: "8px",
+    touchAction: "none",
+    cursor: "pointer",
   },
   smallBtn: {
     fontFamily: pixelFont,

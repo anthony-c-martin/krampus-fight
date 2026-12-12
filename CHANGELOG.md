@@ -29,3 +29,7 @@ A running log of all the silly ideas we've added to our website!
   - When carrying 3 kids (or clicking **FLY HOME!**), the sleigh blasts off across the moonlit sky straight to **Krampus's Home**.
 - **In-Game "Isla's Ideas" Viewer!**
   - Added an **ISLA'S IDEAS** button right in the game HUD that opens a retro modal displaying every single silly idea from the changelog!
+- **Mobile Portrait Mode, iPhone Audio Fix & Easy Controls!**
+  - Made the game work smoothly in **portrait mode** on phones with a responsive layout and thumb-friendly on-screen D-pad + action buttons (and tap-anywhere-to-play).
+  - Fixed Web Audio unlocking and iOS `audioSession` playback so 8-bit chiptune sounds work on iPhones as well as Android.
+  - Simplified the Sleigh Pad so you can play the entire game with just **Arrow Keys + SPACE** on a computer or **tapping** on mobile—just walk or tap onto the sleigh pad to hop in and fly!

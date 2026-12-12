@@ -1,18 +1,55 @@
 // Tiny 8-bit chiptune sound effects using the Web Audio API (no external audio files needed)
+// Includes iOS Safari unlock + audioSession playback support so sound works reliably on iPhones.
 
 let audioCtx = null;
+let unlocked = false;
+
+function enableIOSPlaybackSession() {
+  try {
+    if (typeof navigator !== "undefined" && navigator.audioSession) {
+      navigator.audioSession.type = "playback";
+    }
+  } catch {
+    // Ignore on browsers that don't support navigator.audioSession
+  }
+}
 
 function getCtx() {
   if (!audioCtx && typeof window !== "undefined") {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (AudioContextClass) {
+      enableIOSPlaybackSession();
       audioCtx = new AudioContextClass();
     }
   }
-  if (audioCtx && audioCtx.state === "suspended") {
+  if (audioCtx && (audioCtx.state === "suspended" || audioCtx.state === "interrupted")) {
     audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+function unlockAudio() {
+  enableIOSPlaybackSession();
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  if (ctx.state === "suspended" || ctx.state === "interrupted") {
+    ctx.resume().catch(() => {});
+  }
+
+  if (!unlocked) {
+    try {
+      // Play a silent 1-sample buffer synchronously inside the user gesture to unlock iOS Safari Web Audio
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      unlocked = true;
+    } catch {
+      // Will retry on next user gesture
+    }
+  }
 }
 
 function playTone({
@@ -26,27 +63,36 @@ function playTone({
   const ctx = getCtx();
   if (!ctx) return;
 
-  const now = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const vol = ctx.createGain();
+  const schedule = () => {
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const vol = ctx.createGain();
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(freqStart, now);
-  if (freqEnd !== undefined) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+    }
+
+    vol.gain.setValueAtTime(gain, now);
+    vol.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(vol);
+    vol.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration);
+  };
+
+  if (ctx.state === "suspended" || ctx.state === "interrupted") {
+    ctx.resume().then(schedule).catch(() => {});
+  } else {
+    schedule();
   }
-
-  vol.gain.setValueAtTime(gain, now);
-  vol.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-  osc.connect(vol);
-  vol.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + duration);
 }
 
 export const sfx = {
+  unlock: unlockAudio,
   yoink(muted) {
     if (muted) return;
     playTone({ freqStart: 220, freqEnd: 680, duration: 0.14, type: "square", gain: 0.09 });
