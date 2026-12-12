@@ -190,6 +190,14 @@ export const sfx = {
     playTone({ freqStart: 523, freqEnd: 523, duration: 0.18, type: "sine", gain: 0.06, delay: 0.12 });
     playTone({ freqStart: 392, freqEnd: 392, duration: 0.25, type: "triangle", gain: 0.05, delay: 0.25 });
   },
+
+  levelUp(muted) {
+    if (muted) return;
+    const notes = [392, 494, 587, 784, 988];
+    notes.forEach((n, i) => {
+      playTone({ freqStart: n, freqEnd: n * 1.03, duration: 0.12, type: "square", gain: 0.08, delay: i * 0.075 });
+    });
+  },
 };
 
 // Dynamic spooky 8-bit background music engine (Village tension + Home eerie music box)

@@ -639,3 +639,24 @@ export const SKULL_PALETTE = {
   W: "#e2e8f0",
   P: "#121629",
 };
+
+// Giant Striped Candy Cane (8x14) for Level 3: Candy Cane Peak
+export const CANDY_CANE = [
+  "..RRRR..",
+  ".RWWWW..",
+  "RR...WW.",
+  "WW...RR.",
+  ".....WW.",
+  ".....RR.",
+  ".....WW.",
+  ".....RR.",
+  ".....WW.",
+  ".....RR.",
+  ".....WW.",
+  ".....RR.",
+];
+
+export const CANDY_CANE_PALETTE = {
+  R: "#ff1e42",
+  W: "#ffffff",
+};

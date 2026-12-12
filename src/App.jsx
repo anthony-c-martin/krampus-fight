@@ -11,6 +11,8 @@ import {
   BROCCOLI_SPRITE,
   BROOM_PALETTE,
   BROOM_SPRITE,
+  CANDY_CANE,
+  CANDY_CANE_PALETTE,
   CAULDRON_PALETTE,
   CAULDRON_SPRITE,
   CHAIR_PALETTE,
@@ -65,6 +67,58 @@ const YARD_TOP = 72;
 const YARD_BOTTOM = GAME_H - 22;
 const BASKET_CAPACITY = 3;
 const ROUND_SECONDS = 60;
+
+const LEVELS = [
+  {
+    id: 1,
+    name: "SNOWY VILLAGE",
+    theme: "village",
+    goalKids: 6,
+    kidSpeedMult: 1.0,
+    reindeerSpeed: 48,
+    obstacles: [],
+  },
+  {
+    id: 2,
+    name: "FOREST CHASE",
+    theme: "forest",
+    goalKids: 6,
+    kidSpeedMult: 1.24,
+    reindeerSpeed: 56,
+    obstacles: [
+      { x: 126, y: 112, kind: "tree", radius: 13 },
+      { x: 214, y: 146, kind: "tree", radius: 13 },
+      { x: 288, y: 110, kind: "tree", radius: 13 },
+      { x: 162, y: 178, kind: "tree", radius: 13 },
+      { x: 274, y: 180, kind: "tree", radius: 13 },
+    ],
+  },
+  {
+    id: 3,
+    name: "CANDY CANE PEAK",
+    theme: "peak",
+    goalKids: 6,
+    kidSpeedMult: 1.38,
+    reindeerSpeed: 64,
+    obstacles: [
+      { x: 134, y: 126, kind: "candy", radius: 11 },
+      { x: 222, y: 112, kind: "candy", radius: 11 },
+      { x: 278, y: 164, kind: "candy", radius: 11 },
+      { x: 176, y: 174, kind: "candy", radius: 11 },
+    ],
+  },
+];
+
+function getLevelConfig(levelNum) {
+  const base = LEVELS[(levelNum - 1) % LEVELS.length];
+  const loopBonus = Math.floor((levelNum - 1) / LEVELS.length) * 0.15;
+  return {
+    ...base,
+    levelNum,
+    kidSpeedMult: base.kidSpeedMult + loopBonus,
+    reindeerSpeed: base.reindeerSpeed + Math.floor((levelNum - 1) / LEVELS.length) * 6,
+  };
+}
 
 const NAUGHTY_QUIPS = [
   "NO BEDTIME!",
@@ -208,6 +262,10 @@ export default function App() {
     scoopedTotal: 0,
     basketCount: 0,
     homeCount: 0,
+    level: 1,
+    levelName: "SNOWY VILLAGE",
+    levelProgress: 0,
+    levelGoal: 6,
     timeLeft: ROUND_SECONDS,
   });
 
@@ -221,10 +279,14 @@ export default function App() {
     }
     kids.push(spawnKid(idCounter++, true, false));
 
+    const lvl = getLevelConfig(1);
     return {
       mode: selectedMode,
       phase: "playing",
       scene: "village",
+      level: 1,
+      levelKidsDelivered: 0,
+      pendingLevelUp: false,
       goHomeTimer: 0,
       nextKidId: idCounter,
       score: 0,
@@ -263,6 +325,7 @@ export default function App() {
       popups: [],
       snow: createSnowflakes(55),
       stars: createStars(34),
+      obstacles: lvl.obstacles,
       spawnTimer: 1.5,
       clock: 0,
     };
@@ -354,6 +417,12 @@ export default function App() {
       g.score += points;
       if (g.score > g.highScore) g.highScore = g.score;
       g.sleighDeliveredCount += broughtCount;
+      g.levelKidsDelivered += broughtCount;
+
+      const curLvl = getLevelConfig(g.level);
+      if (g.levelKidsDelivered >= curLvl.goalKids) {
+        g.pendingLevelUp = true;
+      }
 
       // Drop all kids from Krampus's basket into his cozy living room with clear chores!
       k.basket.forEach((item, idx) => {
@@ -405,12 +474,13 @@ export default function App() {
     g.popups.push({
       x: GAME_W / 2,
       y: 78,
-      text:
-        broughtCount > 0
-          ? `CHORE TIME AT KRAMPUS'S HOME! +${points}`
-          : "WELCOME TO KRAMPUS'S HOME!",
-      color: "#ffe066",
-      life: 1.8,
+      text: g.pendingLevelUp
+        ? `LEVEL ${g.level} CLEAR! NEXT: ${getLevelConfig(g.level + 1).name}!`
+        : broughtCount > 0
+          ? `CHORE TIME AT KRAMPUS'S LAIR! +${points}`
+          : "WELCOME TO KRAMPUS'S LAIR!",
+      color: g.pendingLevelUp ? "#38e54d" : "#ffe066",
+      life: 2.0,
     });
 
     for (let p = 0; p < 20; p++) {
@@ -425,12 +495,17 @@ export default function App() {
       });
     }
 
+    const activeLvl = getLevelConfig(g.level);
     setHud({
       score: g.score,
       highScore: g.highScore,
       scoopedTotal: g.scoopedTotal,
       basketCount: 0,
       homeCount: g.homeKids.length,
+      level: g.level,
+      levelName: activeLvl.name,
+      levelProgress: Math.min(g.levelKidsDelivered, activeLvl.goalKids),
+      levelGoal: activeLvl.goalKids,
       timeLeft: Math.ceil(g.timeLeft),
     });
   }
@@ -450,7 +525,49 @@ export default function App() {
     g.popups = [];
     g.particles = [];
     setScene("village");
-    sfx.stomp(mutedRef.current);
+
+    // Advance to the next level and reset the 60s timer!
+    if (g.pendingLevelUp) {
+      g.pendingLevelUp = false;
+      g.level += 1;
+      g.levelKidsDelivered = 0;
+      g.timeLeft = ROUND_SECONDS;
+      const nextLvl = getLevelConfig(g.level);
+      g.obstacles = nextLvl.obstacles;
+      g.reindeer = null;
+      g.reindeerSpawnTimer = 6.5;
+      // Spawn a fresh wave of faster naughty kids for the new level!
+      g.kids = [];
+      for (let i = 0; i < 6; i++) {
+        const kid = spawnKid(g.nextKidId++, false, false);
+        kid.speed *= nextLvl.kidSpeedMult;
+        g.kids.push(kid);
+      }
+      g.kids.push(spawnKid(g.nextKidId++, true, false));
+
+      sfx.levelUp(mutedRef.current);
+      g.popups.push({
+        x: GAME_W / 2,
+        y: 92,
+        text: `LEVEL ${g.level}: ${nextLvl.name}!`,
+        color: "#38e54d",
+        life: 2.2,
+      });
+      setHud({
+        score: g.score,
+        highScore: g.highScore,
+        scoopedTotal: g.scoopedTotal,
+        basketCount: 0,
+        homeCount: g.homeKids.length,
+        level: g.level,
+        levelName: nextLvl.name,
+        levelProgress: 0,
+        levelGoal: nextLvl.goalKids,
+        timeLeft: ROUND_SECONDS,
+      });
+    } else {
+      sfx.stomp(mutedRef.current);
+    }
   }
 
   function startGame(nextMode = mode) {
@@ -463,12 +580,17 @@ export default function App() {
     setPhase("playing");
     setScene("village");
     setInSleigh(false);
+    const lvl1 = getLevelConfig(1);
     setHud({
       score: 0,
       highScore: prevHigh,
       scoopedTotal: 0,
       basketCount: 0,
       homeCount: 0,
+      level: 1,
+      levelName: lvl1.name,
+      levelProgress: 0,
+      levelGoal: lvl1.goalKids,
       timeLeft: ROUND_SECONDS,
     });
   }
@@ -952,6 +1074,20 @@ export default function App() {
       }
       k.x = Math.max(24, Math.min(GAME_W - 22, k.x));
       k.y = Math.max(minY, Math.min(YARD_BOTTOM, k.y));
+
+      // On foot in Forest Chase / Candy Cane Peak, weave around obstacles (Flying Sleigh soars right over them!)
+      if (g.scene === "village" && !k.inSleigh && g.obstacles?.length) {
+        for (const obs of g.obstacles) {
+          const ox = k.x - obs.x;
+          const oy = k.y - obs.y;
+          const od = Math.hypot(ox, oy);
+          const minDist = obs.radius + 7;
+          if (od < minDist && od > 0.01) {
+            k.x = obs.x + (ox / od) * minDist;
+            k.y = obs.y + (oy / od) * minDist;
+          }
+        }
+      }
       k.grabTimer = Math.max(0, k.grabTimer - dt);
       k.grabCooldown = Math.max(0, k.grabCooldown - dt);
       k.hopTimer = Math.max(0, k.hopTimer - dt);
@@ -1148,12 +1284,13 @@ export default function App() {
         if (!g.reindeer) {
           g.reindeerSpawnTimer -= dt;
           if (g.reindeerSpawnTimer <= 0) {
+            const curLvl = getLevelConfig(g.level);
             g.reindeer = {
               x: GAME_W + 18,
               y: rand(YARD_TOP + 18, YARD_BOTTOM - 14),
               hp: 3,
               maxHp: 3,
-              speed: 48,
+              speed: curLvl.reindeerSpeed,
               facingLeft: true,
               animTimer: 0,
               hitFlash: 0,
@@ -1267,7 +1404,9 @@ export default function App() {
         if (g.spawnTimer <= 0 && g.kids.length < 9) {
           g.spawnTimer = naughtyCount < 4 ? 0.7 : 1.7;
           const spawnNice = g.kids.filter((kid) => kid.isNice).length < 2 && Math.random() < 0.22;
-          g.kids.push(spawnKid(g.nextKidId++, spawnNice, true));
+          const newKid = spawnKid(g.nextKidId++, spawnNice, true);
+          newKid.speed *= getLevelConfig(g.level).kidSpeedMult;
+          g.kids.push(newKid);
         }
 
         for (const kid of g.kids) {
@@ -1350,12 +1489,17 @@ export default function App() {
       hudSyncTimer += dt;
       if (hudSyncTimer >= 0.1) {
         hudSyncTimer = 0;
+        const activeLvl = getLevelConfig(g.level);
         setHud({
           score: g.score,
           highScore: g.highScore,
           scoopedTotal: g.scoopedTotal,
           basketCount: k.basket.length,
           homeCount: g.homeKids.length,
+          level: g.level,
+          levelName: activeLvl.name,
+          levelProgress: Math.min(g.levelKidsDelivered, activeLvl.goalKids),
+          levelGoal: activeLvl.goalKids,
           timeLeft: Math.ceil(g.timeLeft),
         });
       }
@@ -1767,11 +1911,26 @@ export default function App() {
         return;
       }
 
-      // Night Sky
-      ctx.fillStyle = "#121629";
+      const lvl = getLevelConfig(g.level);
+      const isForest = lvl.theme === "forest";
+      const isPeak = lvl.theme === "peak";
+
+      // Night Sky (changes per level!)
+      ctx.fillStyle = isForest ? "#0b1a1e" : isPeak ? "#140f2d" : "#121629";
       ctx.fillRect(0, 0, GAME_W, 66);
-      ctx.fillStyle = "#1b2240";
+      ctx.fillStyle = isForest ? "#122b2e" : isPeak ? "#24194d" : "#1b2240";
       ctx.fillRect(0, 38, GAME_W, 28);
+
+      // Shimmering Aurora Borealis for Level 3: Candy Cane Peak!
+      if (isPeak) {
+        for (let x = 0; x < GAME_W; x += 6) {
+          const wave = Math.sin(g.clock * 1.8 + x * 0.04) * 6;
+          ctx.fillStyle = "rgba(56, 229, 77, 0.22)";
+          ctx.fillRect(x, 14 + wave, 6, 12);
+          ctx.fillStyle = "rgba(199, 125, 255, 0.2)";
+          ctx.fillRect(x, 22 + wave, 6, 10);
+        }
+      }
 
       for (const st of g.stars) {
         const bright = Math.sin(g.clock * 3 + st.phase) > 0;
@@ -1780,45 +1939,68 @@ export default function App() {
       }
 
       // Pixel Moon
-      ctx.fillStyle = "#fff3b0";
+      ctx.fillStyle = isForest ? "#d8f3dc" : "#fff3b0";
       ctx.fillRect(306, 10, 16, 16);
       ctx.fillRect(304, 12, 20, 12);
       ctx.fillRect(308, 8, 12, 20);
-      ctx.fillStyle = "#e9d884";
+      ctx.fillStyle = isForest ? "#b7e4c7" : "#e9d884";
       ctx.fillRect(310, 13, 3, 3);
       ctx.fillRect(315, 19, 2, 2);
 
-      // Snowy hills
-      ctx.fillStyle = "#c8ddf0";
+      // Distant hills
+      ctx.fillStyle = isForest ? "#1b4332" : isPeak ? "#b8c0ff" : "#c8ddf0";
       for (let x = 0; x < GAME_W; x += 4) {
         const h = Math.floor(Math.sin(x * 0.03) * 6 + Math.cos(x * 0.07) * 3);
         ctx.fillRect(x, 56 + h, 4, 20);
       }
 
-      // Snowy Village Ground
-      ctx.fillStyle = "#e6f2ff";
+      // Playable Ground
+      ctx.fillStyle = isForest ? "#cde8d5" : isPeak ? "#dff5ff" : "#e6f2ff";
       ctx.fillRect(0, 66, GAME_W, GAME_H - 66);
 
-      ctx.fillStyle = "#d4e7fa";
+      ctx.fillStyle = isForest ? "#b5d9c2" : isPeak ? "#c6ebff" : "#d4e7fa";
       ctx.fillRect(0, 66, GAME_W, 4);
       ctx.fillRect(88, 108, 42, 3);
       ctx.fillRect(218, 154, 56, 3);
       ctx.fillRect(142, 186, 48, 3);
 
-      // Cottages & pine trees
-      drawSprite(ctx, PINE_TREE, PINE_PALETTE, 8, 44, 1.5);
-      drawSprite(ctx, COTTAGE, COTTAGE_PALETTE, 44, 46, 1.5);
-      drawSprite(ctx, PINE_TREE, PINE_PALETTE, 86, 46, 1.4);
-      drawSprite(ctx, PINE_TREE, PINE_PALETTE, 164, 42, 1.6);
-      drawSprite(ctx, COTTAGE, COTTAGE_PALETTE, 202, 46, 1.5);
-      drawSprite(ctx, PINE_TREE, PINE_PALETTE, 250, 46, 1.4);
-      drawSprite(ctx, PINE_TREE, PINE_PALETTE, 326, 43, 1.6);
+      // Horizon backdrop per level
+      if (isForest) {
+        // Dense spooky pine forest lining the entire horizon!
+        for (let tx = 4; tx < GAME_W - 16; tx += 26) {
+          drawSprite(ctx, PINE_TREE, PINE_PALETTE, tx, 40 + ((tx * 7) % 8), 1.7);
+        }
+        // Drifting glowing forest fireflies!
+        for (let f = 0; f < 10; f++) {
+          const fx = (f * 39 + Math.sin(g.clock * 1.4 + f) * 18 + GAME_W) % GAME_W;
+          const fy = 58 + Math.cos(g.clock * 1.8 + f * 2) * 28 + (f % 3) * 28;
+          ctx.fillStyle = f % 2 === 0 ? "#ccff33" : "#c77dff";
+          ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
+        }
+      } else if (isPeak) {
+        // Candy canes & snowy pines along the icy ridge!
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 12, 43, 1.5);
+        drawSprite(ctx, CANDY_CANE, CANDY_CANE_PALETTE, 56, 48, 1.6);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 104, 42, 1.6);
+        drawSprite(ctx, CANDY_CANE, CANDY_CANE_PALETTE, 168, 48, 1.6);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 224, 43, 1.5);
+        drawSprite(ctx, CANDY_CANE, CANDY_CANE_PALETTE, 282, 48, 1.6);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 326, 42, 1.6);
+      } else {
+        // Classic Level 1 cottages & pine trees + wooden fence
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 8, 44, 1.5);
+        drawSprite(ctx, COTTAGE, COTTAGE_PALETTE, 44, 46, 1.5);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 86, 46, 1.4);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 164, 42, 1.6);
+        drawSprite(ctx, COTTAGE, COTTAGE_PALETTE, 202, 46, 1.5);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 250, 46, 1.4);
+        drawSprite(ctx, PINE_TREE, PINE_PALETTE, 326, 43, 1.6);
 
-      // Wooden fence
-      ctx.fillStyle = "#8d5524";
-      ctx.fillRect(0, 68, GAME_W, 2);
-      for (let x = 6; x < GAME_W; x += 18) {
-        ctx.fillRect(x, 65, 3, 7);
+        ctx.fillStyle = "#8d5524";
+        ctx.fillRect(0, 68, GAME_W, 2);
+        for (let x = 6; x < GAME_W; x += 18) {
+          ctx.fillRect(x, 65, 3, 7);
+        }
       }
 
       // Drop-off Sleigh Zone mat
@@ -1830,6 +2012,24 @@ export default function App() {
       ctx.strokeRect(4.5, 114.5, 57, 37);
 
       const renderables = [];
+
+      // Depth-sorted forest trees / giant candy canes in Level 2 & Level 3!
+      if (g.obstacles?.length) {
+        for (const obs of g.obstacles) {
+          renderables.push({
+            y: obs.y,
+            draw: () => {
+              ctx.fillStyle = "rgba(20, 30, 55, 0.24)";
+              ctx.fillRect(Math.round(obs.x - 10), Math.round(obs.y - 2), 20, 4);
+              if (obs.kind === "candy") {
+                drawSprite(ctx, CANDY_CANE, CANDY_CANE_PALETTE, Math.round(obs.x - 8), Math.round(obs.y - 24), 2);
+              } else {
+                drawSprite(ctx, PINE_TREE, PINE_PALETTE, Math.round(obs.x - 13), Math.round(obs.y - 28), 1.9);
+              }
+            },
+          });
+        }
+      }
 
       renderables.push({
         y: g.sleigh.y + 18,
@@ -2090,6 +2290,12 @@ export default function App() {
           </div>
           <div className="kf-stats-row" style={styles.statsRow}>
             <div style={styles.statBox}>
+              <span style={styles.statLabel}>LVL {hud.level}</span>
+              <span className="kf-stat-value" style={{ ...styles.statValue, color: "#00d4ff" }}>
+                {hud.levelProgress}/{hud.levelGoal}
+              </span>
+            </div>
+            <div style={styles.statBox}>
               <span style={styles.statLabel}>SCORE</span>
               <span className="kf-stat-value" style={styles.statValue}>
                 {String(hud.score).padStart(5, "0")}
@@ -2327,7 +2533,9 @@ export default function App() {
                       className="kf-desktop-only"
                       style={styles.primarySmallBtn}
                     >
-                      BACK TO VILLAGE!
+                      {hud.levelProgress >= hud.levelGoal
+                        ? `NEXT: LVL ${hud.level + 1}!`
+                        : "BACK TO CHASE!"}
                     </button>
                   </>
                 ) : (

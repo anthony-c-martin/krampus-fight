@@ -46,3 +46,6 @@ A running log of all the silly ideas we've added to our website!
   - Added blinking glowing eyes peeking out of the shadows, dangling pixel spiders on corner cobwebs, fluttering ceiling bats, a bubbling neon-green cauldron, and occasional lightning flashes outside the barred dungeon window!
 - **Hilarious New Naughty Kid Captions!**
   - Added three silly new mischievous things the naughty kids can shout above their heads: *"ATE RAW GINGERBREAD!"*, *"LEFT FROZEN PEAS!"*, and *"ATE THE CRAYONS!"*!
+- **Multiple Levels + Forest Chase Level!**
+  - Added multi-level progression with a **60s timer reset** whenever you clear a level by bringing 6 naughty kids back to Krampus's Lair!
+  - **Level 1: Snowy Village** → **Level 2: Forest Chase** (spooky dense pine forest with drifting glowing fireflies, trees scattered in the yard to weave around or fly over in the sleigh, and faster kids!) → **Level 3: Candy Cane Peak** (shimmering northern lights aurora borealis sky and giant striped candy canes!).
