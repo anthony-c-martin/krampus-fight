@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
+import changelogRaw from "../CHANGELOG.md?raw";
 import {
   BASKET_KID_HEAD,
   BROCCOLI_PALETTE,
   BROCCOLI_SPRITE,
+  BROOM_PALETTE,
+  BROOM_SPRITE,
   CHAIR_PALETTE,
   CHAIR_SPRITE,
   COTTAGE,
@@ -19,6 +22,8 @@ import {
   KRAMPUS_PALETTE,
   KRAMPUS_WALK_1,
   KRAMPUS_WALK_2,
+  MOP_PALETTE,
+  MOP_SPRITE,
   NICE_KID_OUTFIT,
   PINE_PALETTE,
   PINE_TREE,
@@ -31,6 +36,8 @@ import {
   SLEIGH_PALETTE,
   STOCKING_PALETTE,
   STOCKING_SPRITE,
+  TOOTHBRUSH_PALETTE,
+  TOOTHBRUSH_SPRITE,
   drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
@@ -62,14 +69,11 @@ const NICE_QUIPS = [
   "TIDIED ROOM!",
 ];
 
-const HOME_KID_QUIPS = [
-  "EATING BROCCOLI?!",
-  "SWEEPING FLOOR!",
-  "BRUSHING TEETH!",
-  "NO COOKIES?!",
-  "OKAY I'LL BE GOOD!",
-  "COZY FIREPLACE!",
-  "BEDTIME AT 7PM?!",
+const HOME_CHORES = [
+  { id: "sweep", label: "SWEEPING FLOOR!" },
+  { id: "brush", label: "BRUSHING TEETH!" },
+  { id: "broccoli", label: "CHOMPING BROCCOLI!" },
+  { id: "mop", label: "MOPPING FLOOR!" },
 ];
 
 const PANIC_QUIPS = ["EEK!", "AAAH!", "NOOO!", "HEEHEE!"];
@@ -81,6 +85,27 @@ const REINDEER_QUIPS = [
   "NO KRAMPUS ALLOWED!",
 ];
 const REINDEER_HIT_QUIPS = ["OUCH!", "MY ANTLERS!", "HEY! BONK!", "WOAH!"];
+
+function parseIslaIdeas(md) {
+  const ideas = [];
+  let current = null;
+  for (const line of md.split("\n")) {
+    const titleMatch = line.match(/^- \*\*(.+?)\*\*/);
+    if (titleMatch) {
+      current = { title: titleMatch[1], details: [] };
+      ideas.push(current);
+    } else if (current && line.match(/^\s+- /)) {
+      const clean = line
+        .replace(/^\s+- /, "")
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/\*(.+?)\*/g, "$1");
+      current.details.push(clean);
+    }
+  }
+  return ideas;
+}
+
+const ISLA_IDEAS = parseIslaIdeas(changelogRaw);
 
 function rand(min, max) {
   return min + Math.random() * (max - min);
@@ -148,6 +173,8 @@ export default function App() {
   const [mode, setMode] = useState("arcade"); // "arcade" | "endless"
   const [phase, setPhase] = useState("title"); // "title" | "playing" | "gameover"
   const [scene, setScene] = useState("village"); // "village" | "home"
+  const [inSleigh, setInSleigh] = useState(false);
+  const [showIdeas, setShowIdeas] = useState(false);
   const [muted, setMuted] = useState(false);
   const [hud, setHud] = useState({
     score: 0,
@@ -193,8 +220,11 @@ export default function App() {
         hurtCooldown: 0,
         knockVx: 0,
         knockVy: 0,
+        inSleigh: false,
+        sleighCooldown: 0,
         basket: [],
       },
+      flyingHome: null,
       sleigh: {
         x: 10,
         y: 122,
@@ -212,6 +242,71 @@ export default function App() {
     };
   }
 
+  function toggleSleigh() {
+    const g = stateRef.current;
+    if (!g || g.phase !== "playing" || g.scene !== "village" || g.flyingHome) return;
+    const k = g.krampus;
+    k.inSleigh = !k.inSleigh;
+    k.sleighCooldown = 0.6;
+    k.hopTimer = 0.25;
+    setInSleigh(k.inSleigh);
+
+    if (k.inSleigh) {
+      sfx.sleighTakeoff(mutedRef.current);
+      g.popups.push({
+        x: k.x,
+        y: k.y - 28,
+        text: "FLYING SLEIGH! ZOOM!",
+        color: "#00d4ff",
+        life: 1.1,
+      });
+      for (let p = 0; p < 16; p++) {
+        g.particles.push({
+          x: k.x + rand(-14, 14),
+          y: k.y,
+          vx: rand(-60, 60),
+          vy: rand(-50, 20),
+          color: RAINBOW_COLORS[p % RAINBOW_COLORS.length],
+          size: 2,
+          life: rand(0.35, 0.75),
+        });
+      }
+    } else {
+      sfx.stomp(mutedRef.current);
+      g.popups.push({
+        x: k.x,
+        y: k.y - 22,
+        text: "LANDED!",
+        color: "#ffe066",
+        life: 0.7,
+      });
+    }
+  }
+
+  function startFlightHome() {
+    const g = stateRef.current;
+    if (!g || g.scene !== "village" || g.flyingHome) return;
+    const k = g.krampus;
+    k.inSleigh = true;
+    setInSleigh(true);
+    g.goHomeTimer = 0;
+    pointerTargetRef.current = null;
+    g.flyingHome = {
+      t: 0,
+      duration: 1.15,
+      startX: k.x,
+      startY: k.y,
+    };
+    sfx.sleighTakeoff(mutedRef.current);
+    g.popups.push({
+      x: Math.min(GAME_W - 80, Math.max(80, k.x)),
+      y: k.y - 30,
+      text: "FLYING TO KRAMPUS'S HOME!",
+      color: "#ffe600",
+      life: 1.1,
+    });
+  }
+
   function enterKrampusHome() {
     const g = stateRef.current;
     if (!g || g.scene === "home") return;
@@ -223,6 +318,9 @@ export default function App() {
 
     g.scene = "home";
     g.goHomeTimer = 0;
+    g.flyingHome = null;
+    k.inSleigh = false;
+    setInSleigh(false);
     pointerTargetRef.current = null;
     setScene("home");
 
@@ -231,17 +329,22 @@ export default function App() {
       if (g.score > g.highScore) g.highScore = g.score;
       g.sleighDeliveredCount += broughtCount;
 
-      // Drop all kids from Krampus's basket into his cozy living room!
+      // Drop all kids from Krampus's basket into his cozy living room with clear chores!
       k.basket.forEach((item, idx) => {
+        const chore = HOME_CHORES[(g.homeKids.length + idx) % HOME_CHORES.length];
+        const isBroccoli = chore.id === "broccoli";
         g.homeKids.push({
           id: g.nextKidId++,
-          x: rand(110, 290),
-          y: rand(112, 184),
-          vx: rand(-18, 18),
-          vy: rand(-10, 10),
-          facingLeft: Math.random() < 0.5,
+          x: isBroccoli ? rand(255, 290) : rand(108, 268),
+          y: isBroccoli ? rand(132, 168) : rand(112, 184),
+          vx: rand(-14, 14),
+          vy: rand(-8, 8),
+          facingLeft: isBroccoli ? false : Math.random() < 0.5,
           outfit: item.outfit,
-          quip: pick(HOME_KID_QUIPS),
+          chore: chore.id,
+          quip: chore.label,
+          choreTimer: rand(0, 1.5),
+          choreSparkleTimer: rand(0.3, 0.9),
           wanderTimer: rand(0.8, 2.2),
           animTimer: rand(0, 2),
           hopTimer: 0.35 + idx * 0.08,
@@ -271,7 +374,7 @@ export default function App() {
       y: 78,
       text:
         broughtCount > 0
-          ? `WELCOME TO KRAMPUS'S HOME! +${points}`
+          ? `CHORE TIME AT KRAMPUS'S HOME! +${points}`
           : "WELCOME TO KRAMPUS'S HOME!",
       color: "#ffe066",
       life: 1.8,
@@ -304,10 +407,13 @@ export default function App() {
     if (!g || g.scene === "village") return;
     g.scene = "village";
     g.goHomeTimer = 0;
+    g.flyingHome = null;
     pointerTargetRef.current = null;
     g.krampus.x = 78;
     g.krampus.y = 136;
     g.krampus.facingLeft = false;
+    g.krampus.inSleigh = false;
+    setInSleigh(false);
     g.popups = [];
     g.particles = [];
     setScene("village");
@@ -321,6 +427,7 @@ export default function App() {
     pointerTargetRef.current = null;
     setPhase("playing");
     setScene("village");
+    setInSleigh(false);
     setHud({
       score: 0,
       highScore: prevHigh,
@@ -333,28 +440,41 @@ export default function App() {
 
   function triggerScoop() {
     const g = stateRef.current;
-    if (!g || g.phase !== "playing") return;
+    if (!g || g.phase !== "playing" || g.flyingHome) return;
     const k = g.krampus;
     if (k.grabCooldown > 0) return;
 
     k.grabTimer = 0.24;
     k.grabCooldown = 0.26;
 
-    // Inside Krampus's Home: ring Krampus's jingle bell for silly chore reactions!
+    // Inside Krampus's Home: ring Krampus's jingle bell to boost and rotate chores!
     if (g.scene === "home") {
       sfx.jingleBell(mutedRef.current);
       k.hopTimer = 0.22;
       g.popups.push({
         x: k.x,
         y: k.y - 24,
-        text: "JINGLE! CHORE TIME!",
+        text: "JINGLE! CHORE BOOST!",
         color: "#ffe066",
         life: 1.0,
       });
-      for (const hk of g.homeKids) {
+      g.homeKids.forEach((hk, i) => {
         hk.hopTimer = 0.3;
-        hk.quip = pick(HOME_KID_QUIPS);
-      }
+        const nextChore = HOME_CHORES[(HOME_CHORES.findIndex((c) => c.id === hk.chore) + 1 + i) % HOME_CHORES.length];
+        hk.chore = nextChore.id;
+        hk.quip = nextChore.label;
+        for (let p = 0; p < 5; p++) {
+          g.particles.push({
+            x: hk.x + rand(-8, 8),
+            y: hk.y - 12,
+            vx: rand(-35, 35),
+            vy: rand(-50, -10),
+            color: p % 2 === 0 ? "#ffe066" : "#80ffdb",
+            size: 2,
+            life: rand(0.35, 0.7),
+          });
+        }
+      });
       for (let p = 0; p < 12; p++) {
         g.particles.push({
           x: k.x,
@@ -554,6 +674,8 @@ export default function App() {
         } else {
           triggerScoop();
         }
+      } else if (code === "KeyF") {
+        toggleSleigh();
       }
     }
 
@@ -617,7 +739,7 @@ export default function App() {
         return;
       }
 
-      if (g.mode === "arcade" && g.scene === "village") {
+      if (g.mode === "arcade" && g.scene === "village" && !g.flyingHome) {
         g.timeLeft = Math.max(0, g.timeLeft - dt);
         if (g.timeLeft <= 0) {
           g.phase = "gameover";
@@ -635,11 +757,54 @@ export default function App() {
         }
       }
 
-      // Auto-head to Krampus's Home shortly after scooping 3 naughty kids!
+      // Flying sleigh sky-blastoff sequence to Krampus's Home!
+      if (g.scene === "village" && g.flyingHome) {
+        const fh = g.flyingHome;
+        fh.t += dt;
+        const progress = Math.min(1, fh.t / fh.duration);
+        const ease = progress * progress;
+        g.krampus.facingLeft = false;
+        g.krampus.x = fh.startX + (GAME_W + 40 - fh.startX) * ease;
+        g.krampus.y = fh.startY + (20 - fh.startY) * progress - Math.sin(progress * Math.PI) * 32;
+
+        // Blazing rainbow jetstream during takeoff!
+        for (let p = 0; p < 3; p++) {
+          g.particles.push({
+            x: g.krampus.x - 16 + rand(-6, 6),
+            y: g.krampus.y - 6 + rand(-6, 6),
+            vx: rand(-90, -35),
+            vy: rand(-15, 25),
+            color: pick(RAINBOW_COLORS),
+            size: 2,
+            life: rand(0.3, 0.65),
+          });
+        }
+
+        for (let i = g.particles.length - 1; i >= 0; i--) {
+          const p = g.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) g.particles.splice(i, 1);
+        }
+        for (let i = g.popups.length - 1; i >= 0; i--) {
+          const pop = g.popups[i];
+          pop.y -= 18 * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) g.popups.splice(i, 1);
+        }
+
+        if (progress >= 1) {
+          enterKrampusHome();
+        }
+        return;
+      }
+
+      // Auto-fly to Krampus's Home shortly after scooping 3 naughty kids!
       if (g.scene === "village" && g.goHomeTimer > 0) {
         g.goHomeTimer -= dt;
         if (g.goHomeTimer <= 0) {
-          enterKrampusHome();
+          startFlightHome();
           return;
         }
       }
@@ -676,31 +841,34 @@ export default function App() {
       if (len > 0.01) {
         const nx = mx / len;
         const ny = my / len;
-        const carrySlowdown = 1 - k.basket.length * 0.03;
-        k.x += nx * k.speed * carrySlowdown * dt;
-        k.y += ny * k.speed * 0.85 * carrySlowdown * dt;
+        const baseSpeed = k.inSleigh ? 162 : k.speed;
+        const carrySlowdown = k.inSleigh ? 1 : 1 - k.basket.length * 0.03;
+        k.x += nx * baseSpeed * carrySlowdown * dt;
+        k.y += ny * baseSpeed * 0.88 * carrySlowdown * dt;
         if (Math.abs(nx) > 0.1) k.facingLeft = nx < 0;
-        k.animTimer += dt * 8;
-        k.stompSoundTimer -= dt;
-        if (k.stompSoundTimer <= 0) {
-          k.stompSoundTimer = 0.28;
-          sfx.stomp(mutedRef.current);
+        k.animTimer += dt * (k.inSleigh ? 5 : 8);
+        if (!k.inSleigh) {
+          k.stompSoundTimer -= dt;
+          if (k.stompSoundTimer <= 0) {
+            k.stompSoundTimer = 0.28;
+            sfx.stomp(mutedRef.current);
+          }
         }
-        // Leave a shimmering rainbow sparkle trail behind Rainbow Krampus!
-        if (Math.random() < 0.55) {
+        // Shimmering rainbow trail (extra turbo rainbow jetstream in the flying sleigh!)
+        if (Math.random() < (k.inSleigh ? 0.92 : 0.55)) {
           g.particles.push({
-            x: k.x + rand(-8, 8),
-            y: k.y - rand(2, 12),
-            vx: rand(-12, 12),
-            vy: rand(-22, -4),
+            x: k.x + (k.inSleigh ? (k.facingLeft ? 18 : -18) : rand(-8, 8)),
+            y: k.y - (k.inSleigh ? rand(10, 20) : rand(2, 12)),
+            vx: k.inSleigh ? (k.facingLeft ? 35 : -35) + rand(-10, 10) : rand(-12, 12),
+            vy: rand(-18, 6),
             color: pick(RAINBOW_COLORS),
-            size: 2,
-            life: rand(0.25, 0.55),
+            size: k.inSleigh ? 3 : 2,
+            life: rand(0.28, 0.6),
           });
         }
       }
 
-      const minY = g.scene === "home" ? 96 : YARD_TOP;
+      const minY = g.scene === "home" ? 96 : k.inSleigh ? 44 : YARD_TOP;
       if (Math.abs(k.knockVx) > 1 || Math.abs(k.knockVy) > 1) {
         k.x += k.knockVx * dt;
         k.y += k.knockVy * dt;
@@ -713,6 +881,7 @@ export default function App() {
       k.grabCooldown = Math.max(0, k.grabCooldown - dt);
       k.hopTimer = Math.max(0, k.hopTimer - dt);
       k.hurtCooldown = Math.max(0, k.hurtCooldown - dt);
+      k.sleighCooldown = Math.max(0, k.sleighCooldown - dt);
       g.sleigh.bounceTimer = Math.max(0, g.sleigh.bounceTimer - dt);
 
       if (g.scene === "home") {
@@ -722,31 +891,98 @@ export default function App() {
           return;
         }
 
-        // Update naughty kids hanging out inside Krampus's Home
+        // Update kids actively doing chores inside Krampus's Home!
         for (const hk of g.homeKids) {
           hk.animTimer += dt * 5;
+          hk.choreTimer = (hk.choreTimer ?? 0) + dt * 6;
+          hk.choreSparkleTimer = (hk.choreSparkleTimer ?? 0.5) - dt;
           hk.hopTimer = Math.max(0, hk.hopTimer - dt);
           hk.wanderTimer -= dt;
-          if (hk.wanderTimer <= 0) {
-            hk.wanderTimer = rand(1.1, 2.8);
+
+          if (hk.chore === "broccoli") {
+            // Stay near the broccoli snack table while munching!
+            if (hk.x < 248) hk.vx = 18;
+            else if (hk.wanderTimer <= 0) {
+              hk.wanderTimer = rand(1.0, 2.0);
+              hk.vx = rand(-8, 8);
+              hk.vy = rand(-6, 6);
+            }
+          } else if (hk.wanderTimer <= 0) {
+            hk.wanderTimer = rand(1.0, 2.2);
             const ang = rand(0, Math.PI * 2);
-            hk.vx = Math.cos(ang) * 18;
-            hk.vy = Math.sin(ang) * 11;
+            hk.vx = Math.cos(ang) * 16;
+            hk.vy = Math.sin(ang) * 10;
           }
+
           hk.x += hk.vx * dt;
           hk.y += hk.vy * dt;
           if (hk.x < 92) { hk.x = 92; hk.vx = Math.abs(hk.vx); }
-          if (hk.x > GAME_W - 22) { hk.x = GAME_W - 22; hk.vx = -Math.abs(hk.vx); }
+          if (hk.x > 292) { hk.x = 292; hk.vx = -Math.abs(hk.vx); }
           if (hk.y < 104) { hk.y = 104; hk.vy = Math.abs(hk.vy); }
           if (hk.y > YARD_BOTTOM - 4) { hk.y = YARD_BOTTOM - 4; hk.vy = -Math.abs(hk.vy); }
           if (Math.abs(hk.vx) > 1) hk.facingLeft = hk.vx < 0;
+
+          // Emit clear chore-specific visual particles!
+          if (hk.choreSparkleTimer <= 0) {
+            hk.choreSparkleTimer = rand(0.45, 0.9);
+            const propX = hk.x + (hk.facingLeft ? -11 : 11);
+            if (hk.chore === "sweep") {
+              // Dust puff + golden clean sparkle on floor
+              g.particles.push({
+                x: propX,
+                y: hk.y - 2,
+                vx: rand(-18, 18),
+                vy: rand(-26, -8),
+                color: Math.random() < 0.5 ? "#e9d8a6" : "#ffe600",
+                size: 2,
+                life: rand(0.35, 0.65),
+              });
+            } else if (hk.chore === "brush") {
+              // Minty toothpaste foam bubbles near mouth!
+              g.particles.push({
+                x: hk.x + (hk.facingLeft ? -6 : 6),
+                y: hk.y - 14,
+                vx: rand(-14, 14),
+                vy: rand(-34, -14),
+                color: Math.random() < 0.5 ? "#80ffdb" : "#ffffff",
+                size: 2,
+                life: rand(0.4, 0.75),
+              });
+            } else if (hk.chore === "broccoli") {
+              // Green broccoli crunch crumbs!
+              g.particles.push({
+                x: hk.x + (hk.facingLeft ? -5 : 5),
+                y: hk.y - 14,
+                vx: rand(-22, 22),
+                vy: rand(-28, -6),
+                color: Math.random() < 0.5 ? "#52b788" : "#95d5b2",
+                size: 2,
+                life: rand(0.3, 0.55),
+              });
+            } else if (hk.chore === "mop") {
+              // Soapy blue/white floor bubbles + sparkles!
+              g.particles.push({
+                x: propX,
+                y: hk.y - 2,
+                vx: rand(-16, 16),
+                vy: rand(-30, -10),
+                color: Math.random() < 0.5 ? "#90e0ef" : "#ffffff",
+                size: 2,
+                life: rand(0.4, 0.75),
+              });
+            }
+          }
         }
       } else {
-        // Walking to Krampus Sleigh with kids takes them straight to Krampus's Home!
+        // Walking to the parked sleigh hops Krampus in to FLY!
         const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
-        if (sleighDist < 34 && k.basket.length > 0) {
-          enterKrampusHome();
-          return;
+        if (!k.inSleigh && k.sleighCooldown <= 0 && sleighDist < 34) {
+          if (k.basket.length > 0) {
+            startFlightHome();
+            return;
+          } else {
+            toggleSleigh();
+          }
         }
 
         // Feisty Guard Reindeer spawning & battle AI
@@ -1139,6 +1375,51 @@ export default function App() {
 
             drawSprite(ctx, frame, hk.outfit, drawX, drawY, 2, hk.facingLeft);
 
+            // Clear, animated chore prop in each kid's hands!
+            const swing = Math.round(Math.sin(hk.choreTimer ?? g.clock * 6) * 3);
+            const propSide = hk.facingLeft ? -1 : 1;
+            if (hk.chore === "sweep") {
+              drawSprite(
+                ctx,
+                BROOM_SPRITE,
+                BROOM_PALETTE,
+                Math.round(hk.x + propSide * 8 + swing - 5),
+                Math.round(hk.y - 16),
+                1.7,
+                hk.facingLeft,
+              );
+            } else if (hk.chore === "brush") {
+              drawSprite(
+                ctx,
+                TOOTHBRUSH_SPRITE,
+                TOOTHBRUSH_PALETTE,
+                Math.round(hk.x + propSide * 5 + swing - 6),
+                Math.round(hk.y - 15),
+                1.5,
+                hk.facingLeft,
+              );
+            } else if (hk.chore === "broccoli") {
+              const chompY = Math.round(Math.abs(Math.sin(hk.choreTimer ?? g.clock * 6)) * 4);
+              drawSprite(
+                ctx,
+                BROCCOLI_SPRITE,
+                BROCCOLI_PALETTE,
+                Math.round(hk.x + propSide * 7 - 5),
+                Math.round(hk.y - 15 - chompY),
+                1.6,
+              );
+            } else if (hk.chore === "mop") {
+              drawSprite(
+                ctx,
+                MOP_SPRITE,
+                MOP_PALETTE,
+                Math.round(hk.x + propSide * 8 + swing - 5),
+                Math.round(hk.y - 15),
+                1.7,
+                hk.facingLeft,
+              );
+            }
+
             drawCaption(ctx, hk.quip, hk.x, drawY - 7, {
               bg: "rgba(18, 22, 41, 0.92)",
               color: "#fff3b0",
@@ -1261,27 +1542,28 @@ export default function App() {
       renderables.push({
         y: g.sleigh.y + 18,
         draw: () => {
-          const bounceY = g.sleigh.bounceTimer > 0 ? -Math.sin(g.sleigh.bounceTimer * 25) * 3 : 0;
-          ctx.fillStyle = "rgba(20, 30, 55, 0.22)";
-          ctx.fillRect(g.sleigh.x + 4, g.sleigh.y + 18, 38, 4);
-          drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, g.sleigh.x, g.sleigh.y + bounceY, 2);
+          // Only draw parked sleigh on the pad when Krampus isn't currently flying it!
+          if (!g.krampus.inSleigh) {
+            const bounceY = g.sleigh.bounceTimer > 0 ? -Math.sin(g.sleigh.bounceTimer * 25) * 3 : 0;
+            ctx.fillStyle = "rgba(20, 30, 55, 0.22)";
+            ctx.fillRect(g.sleigh.x + 4, g.sleigh.y + 18, 38, 4);
+            drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, g.sleigh.x, g.sleigh.y + bounceY, 2);
 
-          if (g.phase === "playing" && g.krampus.basket.length > 0) {
-            const flash = Math.floor(g.clock * 6) % 2 === 0;
-            ctx.font = 'bold 6px "Press Start 2P", monospace';
+            if (g.phase === "playing") {
+              const flash = Math.floor(g.clock * 6) % 2 === 0;
+              ctx.font = 'bold 5px "Press Start 2P", monospace';
+              ctx.textAlign = "center";
+              const label = g.krampus.basket.length > 0 ? "FLY HOME!" : "FLY SLEIGH!";
+              ctx.fillStyle = "#121629";
+              ctx.fillText(label, g.sleigh.x + 26, g.sleigh.y - 4 + (flash ? -1 : 0));
+              ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#00d4ff";
+              ctx.fillText(label, g.sleigh.x + 25, g.sleigh.y - 5 + (flash ? -1 : 0));
+            }
+          } else {
+            ctx.font = 'bold 5px "Press Start 2P", monospace';
             ctx.textAlign = "center";
-            ctx.fillStyle = "#121629";
-            ctx.fillText(
-              g.krampus.basket.length >= BASKET_CAPACITY ? "DROP HERE!" : "SLEIGH",
-              g.sleigh.x + 24,
-              g.sleigh.y - 4 + (flash ? -1 : 0),
-            );
-            ctx.fillStyle = g.krampus.basket.length >= BASKET_CAPACITY ? "#ffca3a" : "#ffffff";
-            ctx.fillText(
-              g.krampus.basket.length >= BASKET_CAPACITY ? "DROP HERE!" : "SLEIGH",
-              g.sleigh.x + 23,
-              g.sleigh.y - 5 + (flash ? -1 : 0),
-            );
+            ctx.fillStyle = "#0096c7";
+            ctx.fillText("SLEIGH PAD", g.sleigh.x + 24, g.sleigh.y + 14);
           }
         },
       });
@@ -1348,9 +1630,10 @@ export default function App() {
 
       const k = g.krampus;
       renderables.push({
-        y: k.y,
+        y: k.inSleigh ? k.y + 6 : k.y,
         draw: () => {
           const hopOffset = k.hopTimer > 0 ? Math.sin((k.hopTimer / 0.22) * Math.PI) * 7 : 0;
+          const hoverY = k.inSleigh ? 12 + Math.sin(g.clock * 8) * 3 : 0;
           const sprite =
             k.grabTimer > 0
               ? KRAMPUS_GRAB
@@ -1359,12 +1642,18 @@ export default function App() {
                 : KRAMPUS_WALK_2;
 
           const drawX = Math.round(k.x - 18);
-          const drawY = Math.round(k.y - 32 - hopOffset);
+          const drawY = Math.round(k.y - 32 - hopOffset - hoverY);
 
-          ctx.fillStyle = "rgba(20, 30, 55, 0.28)";
-          ctx.fillRect(Math.round(k.x - 11), Math.round(k.y - 1), 22, 4);
+          // Ground shadow (wider & softer when flying high in the sleigh!)
+          ctx.fillStyle = k.inSleigh ? "rgba(20, 30, 55, 0.22)" : "rgba(20, 30, 55, 0.28)";
+          ctx.fillRect(
+            Math.round(k.x - (k.inSleigh ? 18 : 11)),
+            Math.round(k.y - 1),
+            k.inSleigh ? 36 : 22,
+            4,
+          );
 
-          // Peeking naughty kids stacked inside Krampus's basket
+          // Peeking naughty kids stacked inside Krampus's basket / flying sleigh
           const basketSideX = k.facingLeft ? drawX + 22 : drawX - 2;
           k.basket.forEach((item, idx) => {
             const wiggleX = Math.round(Math.sin(g.clock * 8 + item.wiggleOffset) * 1.5);
@@ -1381,6 +1670,16 @@ export default function App() {
           });
 
           drawRainbowKrampus(ctx, sprite, drawX, drawY, 2, k.facingLeft, g.clock);
+
+          // Flying Rainbow Sleigh around Krampus when airborne!
+          if (k.inSleigh) {
+            const sleighX = Math.round(k.x - 22);
+            const sleighY = Math.round(k.y - 17 - hopOffset - hoverY);
+            // Rainbow hover glow under the sleigh runners
+            ctx.fillStyle = RAINBOW_COLORS[Math.floor(g.clock * 12) % RAINBOW_COLORS.length];
+            ctx.fillRect(sleighX + 6, sleighY + 19, 32, 2);
+            drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, sleighX, sleighY, 2, k.facingLeft);
+          }
 
           if (k.grabTimer > 0) {
             const arcX = k.facingLeft ? drawX - 8 : drawX + 36;
@@ -1488,6 +1787,14 @@ export default function App() {
             </div>
             <button
               type="button"
+              onClick={() => setShowIdeas(true)}
+              style={styles.ideasBtn}
+              title="See all of Isla's silly ideas!"
+            >
+              ISLA&apos;S IDEAS ({ISLA_IDEAS.length})
+            </button>
+            <button
+              type="button"
               onClick={() => setMuted((m) => !m)}
               style={styles.smallBtn}
               title={muted ? "Unmute 8-bit sounds" : "Mute 8-bit sounds"}
@@ -1548,13 +1855,43 @@ export default function App() {
               </div>
             </div>
           )}
+          {showIdeas && (
+            <div style={styles.ideasOverlay} onClick={() => setShowIdeas(false)}>
+              <div style={styles.ideasModal} onClick={(e) => e.stopPropagation()}>
+                <div style={styles.ideasHeader}>
+                  <h2 style={styles.ideasTitle}>ISLA&apos;S SILLY IDEAS!</h2>
+                  <button
+                    type="button"
+                    onClick={() => setShowIdeas(false)}
+                    style={styles.smallBtn}
+                  >
+                    CLOSE ✕
+                  </button>
+                </div>
+                <div style={styles.ideasList}>
+                  {ISLA_IDEAS.map((idea, idx) => (
+                    <div key={idea.title} style={styles.ideaCard}>
+                      <div style={styles.ideaCardTitle}>
+                        #{idx + 1} {idea.title}
+                      </div>
+                      {idea.details.map((d, i) => (
+                        <p key={i} style={styles.ideaCardBody}>
+                          • {d}
+                        </p>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <footer style={styles.footer}>
           <div style={styles.controlsLegend}>
-            <span>ARROWS / WASD: Run</span>
-            <span>SPACE: Scoop!</span>
-            <span>CLICK SNOW: Run &amp; Scoop</span>
+            <span>ARROWS / WASD: Move</span>
+            <span>SPACE: Scoop / Bonk</span>
+            <span>F: Fly Sleigh!</span>
           </div>
           <div style={styles.footerActions}>
             {phase === "playing" && (
@@ -1573,7 +1910,15 @@ export default function App() {
                     <button type="button" onClick={triggerScoop} style={styles.scoopBtn}>
                       SCOOP! (SPACE)
                     </button>
-                    {hud.homeCount > 0 && (
+                    <button type="button" onClick={toggleSleigh} style={styles.flyBtn}>
+                      {inSleigh ? "LAND SLEIGH (F)" : "FLY SLEIGH! (F)"}
+                    </button>
+                    {hud.basketCount > 0 && (
+                      <button type="button" onClick={startFlightHome} style={styles.primarySmallBtn}>
+                        FLY HOME! ({hud.basketCount})
+                      </button>
+                    )}
+                    {hud.basketCount === 0 && hud.homeCount > 0 && (
                       <button type="button" onClick={enterKrampusHome} style={styles.smallBtn}>
                         VISIT HOME ({hud.homeCount})
                       </button>
@@ -1771,6 +2116,88 @@ const styles = {
     border: "2px solid #95d5b2",
     borderRadius: "6px",
     cursor: "pointer",
+  },
+  flyBtn: {
+    fontFamily: pixelFont,
+    fontSize: "8px",
+    padding: "8px 11px",
+    background: "#0077b6",
+    color: "#ffffff",
+    border: "2px solid #90e0ef",
+    borderRadius: "6px",
+    cursor: "pointer",
+  },
+  ideasBtn: {
+    fontFamily: pixelFont,
+    fontSize: "8px",
+    padding: "7px 10px",
+    background: "#5a189a",
+    color: "#fff3b0",
+    border: "2px solid #c77dff",
+    borderRadius: "6px",
+    cursor: "pointer",
+  },
+  ideasOverlay: {
+    position: "absolute",
+    inset: 0,
+    background: "rgba(10, 14, 28, 0.88)",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: "16px",
+    zIndex: 10,
+  },
+  ideasModal: {
+    width: "100%",
+    maxWidth: "660px",
+    maxHeight: "100%",
+    background: "#181d33",
+    border: "3px solid #c77dff",
+    borderRadius: "10px",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+    boxShadow: "0 16px 40px rgba(0, 0, 0, 0.65)",
+  },
+  ideasHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: "12px 14px",
+    background: "#101426",
+    borderBottom: "2px solid #3c4875",
+  },
+  ideasTitle: {
+    margin: 0,
+    fontSize: "12px",
+    color: "#ffe600",
+  },
+  ideasList: {
+    padding: "12px 14px",
+    overflowY: "auto",
+    display: "flex",
+    flexDirection: "column",
+    gap: "10px",
+    textAlign: "left",
+  },
+  ideaCard: {
+    background: "#101426",
+    border: "2px solid #2d3659",
+    borderRadius: "8px",
+    padding: "10px 12px",
+  },
+  ideaCardTitle: {
+    fontSize: "9px",
+    color: "#ff66c4",
+    marginBottom: "6px",
+    lineHeight: 1.5,
+  },
+  ideaCardBody: {
+    margin: "4px 0 0",
+    fontFamily: '"Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif',
+    fontSize: "12px",
+    color: "#e2e8f0",
+    lineHeight: 1.45,
   },
   smallBtn: {
     fontFamily: pixelFont,

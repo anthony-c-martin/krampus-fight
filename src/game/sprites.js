@@ -455,3 +455,57 @@ export const REINDEER_HIT_PALETTE = {
   G: "#ffffff",
   K: "#ffffff",
 };
+
+// Pixel Chore Props for Krampus's Home!
+// Broom (7x12)
+export const BROOM_SPRITE = [
+  "...H...",
+  "...H...",
+  "...H...",
+  "...H...",
+  "...H...",
+  "..HHH..",
+  ".YYYYY.",
+  "YYyYYyY",
+  "YYYYYYY",
+  "Y.Y.Y.Y",
+];
+
+export const BROOM_PALETTE = {
+  H: "#8d5524",
+  Y: "#f4d35e",
+  y: "#d4a373",
+};
+
+// Giant Toothbrush with minty toothpaste (9x4)
+export const TOOTHBRUSH_SPRITE = [
+  "BBBBBBBWW",
+  "BBBBBBBMM",
+  ".......WW",
+];
+
+export const TOOTHBRUSH_PALETTE = {
+  B: "#4cc9f0",
+  W: "#ffffff",
+  M: "#80ffdb",
+};
+
+// Soapy Mop (7x11)
+export const MOP_SPRITE = [
+  "...H...",
+  "...H...",
+  "...H...",
+  "...H...",
+  "...H...",
+  "..BBB..",
+  ".CCCCC.",
+  "CCwCCwC",
+  "CCCCCCC",
+];
+
+export const MOP_PALETTE = {
+  H: "#b08968",
+  B: "#3a86ff",
+  C: "#caf0f8",
+  w: "#ffffff",
+};

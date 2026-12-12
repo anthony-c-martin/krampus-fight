@@ -126,4 +126,15 @@ export const sfx = {
     if (muted) return;
     playTone({ freqStart: 180, freqEnd: 75, duration: 0.16, type: "sawtooth", gain: 0.07 });
   },
+
+  sleighTakeoff(muted) {
+    if (muted) return;
+    playTone({ freqStart: 220, freqEnd: 880, duration: 0.25, type: "triangle", gain: 0.09, delay: 0 });
+    playTone({ freqStart: 440, freqEnd: 1320, duration: 0.22, type: "sine", gain: 0.07, delay: 0.1 });
+  },
+
+  choreSparkle(muted) {
+    if (muted) return;
+    playTone({ freqStart: 880, freqEnd: 1320, duration: 0.08, type: "sine", gain: 0.05 });
+  },
 };

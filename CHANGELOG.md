@@ -21,3 +21,11 @@ A running log of all the silly ideas we've added to our website!
   - Press **SPACE** (or click the reindeer) to deliver a **RAINBOW BONK!**—after 3 bonks, the reindeer launches back to Santa for a **+300** bonus! Watch out though: if a reindeer bumps into Krampus, a naughty kid might hop out of his basket yelling *"I'M FREE!"*!
 - **Named the Game "Krampus Fight!" & Published to GitHub Pages**
   - Renamed the game and README to **Krampus Fight!** and set up automatic GitHub Pages publishing so anyone can play it online.
+- **Clear Animated Chores in Krampus's Home (Isla's Idea!)**
+  - Made the kids visibly do their chores with animated pixel-art props: swinging **brooms** kicking up dust puffs and clean sparkles, giant **toothbrushes** popping minty foam bubbles, soapy **mops** leaving shimmering floor sparkles, and **broccoli** chomping near the broccoli snack table!
+  - Ringing Krampus's jingle bell (`SPACE`) now boosts and rotates everyone's chores with a celebratory sparkle burst.
+- **Flying Rainbow Sleigh! (Isla's Idea!)**
+  - Krampus can now hop into his sleigh (walk to the sleigh pad, press **F**, or click **FLY SLEIGH!**) to hover and zoom around the snowy village at super speed with a blazing rainbow jetstream so he can scoop up naughty kids way faster!
+  - When carrying 3 kids (or clicking **FLY HOME!**), the sleigh blasts off across the moonlit sky straight to **Krampus's Home**.
+- **In-Game "Isla's Ideas" Viewer!**
+  - Added an **ISLA'S IDEAS** button right in the game HUD that opens a retro modal displaying every single silly idea from the changelog!
