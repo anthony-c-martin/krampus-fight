@@ -183,6 +183,13 @@ export const sfx = {
     if (muted) return;
     playTone({ freqStart: 880, freqEnd: 1320, duration: 0.08, type: "sine", gain: 0.05 });
   },
+
+  bedtimeChime(muted) {
+    if (muted) return;
+    playTone({ freqStart: 659, freqEnd: 659, duration: 0.14, type: "sine", gain: 0.06, delay: 0 });
+    playTone({ freqStart: 523, freqEnd: 523, duration: 0.18, type: "sine", gain: 0.06, delay: 0.12 });
+    playTone({ freqStart: 392, freqEnd: 392, duration: 0.25, type: "triangle", gain: 0.05, delay: 0.25 });
+  },
 };
 
 // Dynamic spooky 8-bit background music engine (Village tension + Home eerie music box)

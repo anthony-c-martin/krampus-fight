@@ -509,3 +509,36 @@ export const MOP_PALETTE = {
   C: "#caf0f8",
   w: "#ffffff",
 };
+
+// Cozy Pixel Bed (14x12) with wooden headboard, fluffy pillow, and colorful blanket
+export const BED_SPRITE = [
+  "WWWWWWWWWWWWWW",
+  "WwwwwwwwwwwwwW",
+  "W..PPPPPPPP..W",
+  "W..pppppppp..W",
+  "WBBBBBBBBBBBBW",
+  "WBbbBBbbBBbbBW",
+  "WBBBBBBBBBBBBW",
+  "WBBBBBBBBBBBBW",
+  "WBbbBBbbBBbbBW",
+  "WBBBBBBBBBBBBW",
+  "WWWWWWWWWWWWWW",
+  "WW..........WW",
+];
+
+export const BED_PALETTES = [
+  { W: "#6f4518", w: "#8d5524", P: "#ffffff", p: "#e2e8f0", B: "#4cc9f0", b: "#4361ee" },
+  { W: "#6f4518", w: "#8d5524", P: "#ffffff", p: "#e2e8f0", B: "#ff70a6", b: "#d90429" },
+  { W: "#6f4518", w: "#8d5524", P: "#ffffff", p: "#e2e8f0", B: "#8ac926", b: "#2d6a4f" },
+  { W: "#6f4518", w: "#8d5524", P: "#ffffff", p: "#e2e8f0", B: "#c77dff", b: "#7b2cbf" },
+];
+
+// Sleepy tucked-in kid head with closed eyes (8x6)
+export const SLEEPING_KID_HEAD = [
+  "..HHHH..",
+  ".HHHHHH.",
+  ".SSSSSS.",
+  ".S-ss-S.",
+  ".SSooSS.",
+  "..SSSS..",
+];

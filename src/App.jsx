@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import changelogRaw from "../CHANGELOG.md?raw";
 import {
   BASKET_KID_HEAD,
+  BED_PALETTES,
+  BED_SPRITE,
   BROCCOLI_PALETTE,
   BROCCOLI_SPRITE,
   BROOM_PALETTE,
@@ -34,6 +36,7 @@ import {
   REINDEER_WALK_2,
   SLEIGH,
   SLEIGH_PALETTE,
+  SLEEPING_KID_HEAD,
   STOCKING_PALETTE,
   STOCKING_SPRITE,
   TOOTHBRUSH_PALETTE,
@@ -74,6 +77,14 @@ const HOME_CHORES = [
   { id: "brush", label: "BRUSHING TEETH!" },
   { id: "broccoli", label: "CHOMPING BROCCOLI!" },
   { id: "mop", label: "MOPPING FLOOR!" },
+];
+
+// Cozy pixel beds flanking the fireplace in Krampus's Home
+const HOME_BEDS = [
+  { x: 48, y: 88, paletteIdx: 0 },
+  { x: 84, y: 88, paletteIdx: 1 },
+  { x: 214, y: 88, paletteIdx: 2 },
+  { x: 250, y: 88, paletteIdx: 3 },
 ];
 
 const PANIC_QUIPS = ["EEK!", "AAAH!", "NOOO!", "HEEHEE!"];
@@ -336,13 +347,20 @@ export default function App() {
         g.homeKids.push({
           id: g.nextKidId++,
           x: isBroccoli ? rand(255, 290) : rand(108, 268),
-          y: isBroccoli ? rand(132, 168) : rand(112, 184),
+          y: isBroccoli ? rand(132, 168) : rand(124, 184),
           vx: rand(-14, 14),
           vy: rand(-8, 8),
           facingLeft: isBroccoli ? false : Math.random() < 0.5,
           outfit: item.outfit,
           chore: chore.id,
           quip: chore.label,
+          homeState: "chore", // "chore" | "walking_to_bed" | "sleeping"
+          choreProgress: 0,
+          choreDuration: rand(6.5, 9.0),
+          bedSlot: null,
+          bedTargetX: 0,
+          bedTargetY: 0,
+          zzzTimer: rand(0.6, 1.4),
           choreTimer: rand(0, 1.5),
           choreSparkleTimer: rand(0.3, 0.9),
           wanderTimer: rand(0.8, 2.2),
@@ -462,7 +480,13 @@ export default function App() {
         life: 1.0,
       });
       g.homeKids.forEach((hk, i) => {
+        if (hk.homeState === "sleeping") {
+          hk.quip = "Zzz... 5 MORE MINS!";
+          return;
+        }
+        if (hk.homeState === "walking_to_bed") return;
         hk.hopTimer = 0.3;
+        hk.choreProgress = Math.min(1, (hk.choreProgress ?? 0) + 0.35);
         const nextChore = HOME_CHORES[(HOME_CHORES.findIndex((c) => c.id === hk.chore) + 1 + i) % HOME_CHORES.length];
         hk.chore = nextChore.id;
         hk.quip = nextChore.label;
@@ -927,13 +951,97 @@ export default function App() {
           return;
         }
 
-        // Update kids actively doing chores inside Krampus's Home!
+        // Update kids actively doing chores -> walking to bed -> sleeping inside Krampus's Home!
         for (const hk of g.homeKids) {
+          hk.hopTimer = Math.max(0, hk.hopTimer - dt);
+
+          if (hk.homeState === "sleeping") {
+            hk.zzzTimer = (hk.zzzTimer ?? 1) - dt;
+            if (hk.zzzTimer <= 0) {
+              hk.zzzTimer = rand(1.1, 1.9);
+              g.popups.push({
+                x: hk.x + rand(-4, 4),
+                y: hk.y - 14,
+                text: "Zzz",
+                color: "#bde0fe",
+                life: 0.95,
+              });
+            }
+            continue;
+          }
+
+          if (hk.homeState === "walking_to_bed") {
+            hk.animTimer += dt * 7;
+            const dx = hk.bedTargetX - hk.x;
+            const dy = hk.bedTargetY - hk.y;
+            const d = Math.hypot(dx, dy);
+            if (d < 4) {
+              hk.x = hk.bedTargetX;
+              hk.y = hk.bedTargetY;
+              hk.homeState = "sleeping";
+              hk.quip = "Zzz...";
+              hk.zzzTimer = 0.4;
+              sfx.bedtimeChime(mutedRef.current);
+              g.popups.push({
+                x: hk.x,
+                y: hk.y - 18,
+                text: "GOODNIGHT!",
+                color: "#bde0fe",
+                life: 1.0,
+              });
+            } else {
+              hk.x += (dx / d) * 34 * dt;
+              hk.y += (dy / d) * 34 * dt;
+              hk.facingLeft = dx < 0;
+            }
+            continue;
+          }
+
+          // Active chore state
           hk.animTimer += dt * 5;
           hk.choreTimer = (hk.choreTimer ?? 0) + dt * 6;
           hk.choreSparkleTimer = (hk.choreSparkleTimer ?? 0.5) - dt;
-          hk.hopTimer = Math.max(0, hk.hopTimer - dt);
+          hk.choreProgress = Math.min(1, (hk.choreProgress ?? 0) + dt / (hk.choreDuration ?? 7.5));
           hk.wanderTimer -= dt;
+
+          // Finished chore -> assign an open bed (or cozy sleeping bag spot) and head to bed!
+          if (hk.choreProgress >= 1) {
+            const usedSlots = new Set(
+              g.homeKids.filter((other) => other.bedSlot !== null && other.bedSlot !== undefined).map((o) => o.bedSlot),
+            );
+            let openSlot = null;
+            for (let s = 0; s < HOME_BEDS.length; s++) {
+              if (!usedSlots.has(s)) {
+                openSlot = s;
+                break;
+              }
+            }
+            hk.homeState = "walking_to_bed";
+            hk.quip = "CHORE DONE! BEDTIME!";
+            if (openSlot !== null) {
+              hk.bedSlot = openSlot;
+              hk.bedTargetX = HOME_BEDS[openSlot].x + 14;
+              hk.bedTargetY = HOME_BEDS[openSlot].y + 15;
+            } else {
+              // Cozy sleeping bag spot on the rug when all 4 beds are full
+              const extraIdx = g.homeKids.filter((o) => o.bedSlot === -1).length;
+              hk.bedSlot = -1;
+              hk.bedTargetX = 112 + (extraIdx % 6) * 28;
+              hk.bedTargetY = 172 + Math.floor(extraIdx / 6) * 14;
+            }
+            for (let p = 0; p < 8; p++) {
+              g.particles.push({
+                x: hk.x,
+                y: hk.y - 10,
+                vx: rand(-35, 35),
+                vy: rand(-55, -15),
+                color: p % 2 === 0 ? "#ffe600" : "#80ffdb",
+                size: 2,
+                life: rand(0.4, 0.75),
+              });
+            }
+            continue;
+          }
 
           if (hk.chore === "broccoli") {
             // Stay near the broccoli snack table while munching!
@@ -954,7 +1062,7 @@ export default function App() {
           hk.y += hk.vy * dt;
           if (hk.x < 92) { hk.x = 92; hk.vx = Math.abs(hk.vx); }
           if (hk.x > 292) { hk.x = 292; hk.vx = -Math.abs(hk.vx); }
-          if (hk.y < 104) { hk.y = 104; hk.vy = Math.abs(hk.vy); }
+          if (hk.y < 120) { hk.y = 120; hk.vy = Math.abs(hk.vy); }
           if (hk.y > YARD_BOTTOM - 4) { hk.y = YARD_BOTTOM - 4; hk.vy = -Math.abs(hk.vy); }
           if (Math.abs(hk.vx) > 1) hk.facingLeft = hk.vx < 0;
 
@@ -1394,13 +1502,51 @@ export default function App() {
       ctx.fillStyle = "#ffe066";
       ctx.fillText("EXIT", 16, 110);
 
+      // Cozy pixel beds along the back wall for kids after they finish chores!
+      for (const bed of HOME_BEDS) {
+        drawSprite(ctx, BED_SPRITE, BED_PALETTES[bed.paletteIdx], bed.x, bed.y, 2);
+      }
+
       // Depth-sorted kids inside Krampus's Home + Krampus
       const renderables = [];
 
       for (const hk of g.homeKids) {
         renderables.push({
-          y: hk.y,
+          y: hk.homeState === "sleeping" && hk.bedSlot >= 0 ? hk.y - 2 : hk.y,
           draw: () => {
+            if (hk.homeState === "sleeping") {
+              const breath = Math.sin(g.clock * 2.5 + hk.id) > 0 ? 0 : 1;
+              const sleepPalette = { ...hk.outfit, "-": "#121629", o: "#e5989b" };
+
+              if (hk.bedSlot === -1) {
+                // Cozy sleeping bag on the rug
+                ctx.fillStyle = hk.outfit.C;
+                ctx.fillRect(Math.round(hk.x - 10), Math.round(hk.y - 4), 20, 10);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(Math.round(hk.x - 8), Math.round(hk.y - 6), 16, 4);
+              }
+
+              // Cute sleepy kid head tucked onto the pillow!
+              drawSprite(
+                ctx,
+                SLEEPING_KID_HEAD,
+                sleepPalette,
+                Math.round(hk.x - 8),
+                Math.round(hk.y - 13 + breath * 0.5),
+                2,
+              );
+
+              // Blanket tucked over chin for bed sleepers
+              if (hk.bedSlot >= 0) {
+                const pal = BED_PALETTES[HOME_BEDS[hk.bedSlot].paletteIdx];
+                ctx.fillStyle = pal.B;
+                ctx.fillRect(HOME_BEDS[hk.bedSlot].x + 2, HOME_BEDS[hk.bedSlot].y + 9 + breath, 24, 11 - breath);
+                ctx.fillStyle = pal.b;
+                ctx.fillRect(HOME_BEDS[hk.bedSlot].x + 4, HOME_BEDS[hk.bedSlot].y + 11 + breath, 20, 2);
+              }
+              return;
+            }
+
             const hopY = hk.hopTimer > 0 ? Math.sin((hk.hopTimer / 0.3) * Math.PI) * 8 : 0;
             const frame = Math.floor(hk.animTimer) % 2 === 0 ? KID_WALK_1 : KID_WALK_2;
             const drawX = Math.round(hk.x - 10);
@@ -1411,55 +1557,66 @@ export default function App() {
 
             drawSprite(ctx, frame, hk.outfit, drawX, drawY, 2, hk.facingLeft);
 
-            // Clear, animated chore prop in each kid's hands!
-            const swing = Math.round(Math.sin(hk.choreTimer ?? g.clock * 6) * 3);
-            const propSide = hk.facingLeft ? -1 : 1;
-            if (hk.chore === "sweep") {
-              drawSprite(
-                ctx,
-                BROOM_SPRITE,
-                BROOM_PALETTE,
-                Math.round(hk.x + propSide * 8 + swing - 5),
-                Math.round(hk.y - 16),
-                1.7,
-                hk.facingLeft,
-              );
-            } else if (hk.chore === "brush") {
-              drawSprite(
-                ctx,
-                TOOTHBRUSH_SPRITE,
-                TOOTHBRUSH_PALETTE,
-                Math.round(hk.x + propSide * 5 + swing - 6),
-                Math.round(hk.y - 15),
-                1.5,
-                hk.facingLeft,
-              );
-            } else if (hk.chore === "broccoli") {
-              const chompY = Math.round(Math.abs(Math.sin(hk.choreTimer ?? g.clock * 6)) * 4);
-              drawSprite(
-                ctx,
-                BROCCOLI_SPRITE,
-                BROCCOLI_PALETTE,
-                Math.round(hk.x + propSide * 7 - 5),
-                Math.round(hk.y - 15 - chompY),
-                1.6,
-              );
-            } else if (hk.chore === "mop") {
-              drawSprite(
-                ctx,
-                MOP_SPRITE,
-                MOP_PALETTE,
-                Math.round(hk.x + propSide * 8 + swing - 5),
-                Math.round(hk.y - 15),
-                1.7,
-                hk.facingLeft,
-              );
+            // Clear, animated chore prop in each kid's hands (only while doing chore)!
+            if (hk.homeState === "chore") {
+              const swing = Math.round(Math.sin(hk.choreTimer ?? g.clock * 6) * 3);
+              const propSide = hk.facingLeft ? -1 : 1;
+              if (hk.chore === "sweep") {
+                drawSprite(
+                  ctx,
+                  BROOM_SPRITE,
+                  BROOM_PALETTE,
+                  Math.round(hk.x + propSide * 8 + swing - 5),
+                  Math.round(hk.y - 16),
+                  1.7,
+                  hk.facingLeft,
+                );
+              } else if (hk.chore === "brush") {
+                drawSprite(
+                  ctx,
+                  TOOTHBRUSH_SPRITE,
+                  TOOTHBRUSH_PALETTE,
+                  Math.round(hk.x + propSide * 5 + swing - 6),
+                  Math.round(hk.y - 15),
+                  1.5,
+                  hk.facingLeft,
+                );
+              } else if (hk.chore === "broccoli") {
+                const chompY = Math.round(Math.abs(Math.sin(hk.choreTimer ?? g.clock * 6)) * 4);
+                drawSprite(
+                  ctx,
+                  BROCCOLI_SPRITE,
+                  BROCCOLI_PALETTE,
+                  Math.round(hk.x + propSide * 7 - 5),
+                  Math.round(hk.y - 15 - chompY),
+                  1.6,
+                );
+              } else if (hk.chore === "mop") {
+                drawSprite(
+                  ctx,
+                  MOP_SPRITE,
+                  MOP_PALETTE,
+                  Math.round(hk.x + propSide * 8 + swing - 5),
+                  Math.round(hk.y - 15),
+                  1.7,
+                  hk.facingLeft,
+                );
+              }
+
+              // Mini green chore progress bar above the kid's head!
+              const barW = 22;
+              const barX = Math.round(hk.x - barW / 2);
+              const barY = drawY - 3;
+              ctx.fillStyle = "#121629";
+              ctx.fillRect(barX - 1, barY - 1, barW + 2, 4);
+              ctx.fillStyle = "#38e54d";
+              ctx.fillRect(barX, barY, Math.round(barW * (hk.choreProgress ?? 0)), 2);
             }
 
-            drawCaption(ctx, hk.quip, hk.x, drawY - 7, {
-              bg: "rgba(18, 22, 41, 0.92)",
+            drawCaption(ctx, hk.quip, hk.x, drawY - 10, {
+              bg: hk.homeState === "walking_to_bed" ? "rgba(45, 106, 79, 0.94)" : "rgba(18, 22, 41, 0.92)",
               color: "#fff3b0",
-              border: "#f4d35e",
+              border: hk.homeState === "walking_to_bed" ? "#80ffdb" : "#f4d35e",
             });
           },
         });

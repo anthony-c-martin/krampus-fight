@@ -36,3 +36,6 @@ A running log of all the silly ideas we've added to our website!
 - **Spooky Dynamic Background Music!**
   - Added a spooky minor-key 8-bit soundtrack in the snowy village that automatically speeds up and grows more ominous (deeper bass rumble + creeping tension notes) as Rainbow Krampus gets closer to a naughty kid!
   - Added a soft, eerie haunted music-box tune inside **Krampus's Home** while the kids do their chores by the fireplace.
+- **Bedtime After Chores!**
+  - Added 4 cozy colorful pixel beds (plus rug sleeping bags for extra kids!) inside **Krampus's Home**.
+  - Each kid now has a green chore progress bar—once they finish sweeping, mopping, brushing their teeth, or chomping broccoli, they yell *"CHORE DONE! BEDTIME!"*, walk over to a bed, tuck themselves under the blanket with sleepy closed eyes, and drift off with floating `Zzz` bubbles and a gentle bedtime chime!
