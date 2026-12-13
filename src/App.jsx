@@ -53,6 +53,8 @@ import {
   SPIDER_SPRITE,
   STOCKING_PALETTE,
   STOCKING_SPRITE,
+  TALL_FOREST_PALETTE,
+  TALL_FOREST_TREE,
   TOOTHBRUSH_PALETTE,
   TOOTHBRUSH_SPRITE,
   TORCH_1,
@@ -324,6 +326,9 @@ export default function App() {
       },
       reindeer: null,
       reindeerSpawnTimer: 9,
+      forestLightning: 0,
+      forestLightningTimer: 3.5,
+      forestBoltX: 180,
       kids,
       particles: [],
       popups: [],
@@ -338,6 +343,7 @@ export default function App() {
   function toggleSleigh() {
     const g = stateRef.current;
     if (!g || g.phase !== "playing" || g.scene !== "village" || g.flyingHome) return;
+    if (getLevelConfig(g.level).theme === "forest") return;
     const k = g.krampus;
     k.inSleigh = !k.inSleigh;
     k.sleighCooldown = 0.6;
@@ -379,6 +385,10 @@ export default function App() {
   function startFlightHome() {
     const g = stateRef.current;
     if (!g || g.scene !== "village" || g.flyingHome) return;
+    if (getLevelConfig(g.level).theme === "forest") {
+      enterKrampusHome();
+      return;
+    }
     const k = g.krampus;
     k.inSleigh = true;
     setInSleigh(true);
@@ -991,6 +1001,20 @@ export default function App() {
       }
 
       const k = g.krampus;
+      // Periodic dramatic lightning & thunder in Level 2: Forest Chase!
+      if (g.scene === "village" && getLevelConfig(g.level).theme === "forest") {
+        g.forestLightning = Math.max(0, (g.forestLightning ?? 0) - dt);
+        g.forestLightningTimer = (g.forestLightningTimer ?? 3.5) - dt;
+        if (g.forestLightningTimer <= 0) {
+          g.forestLightning = 0.36;
+          g.forestLightningTimer = rand(4.0, 7.5);
+          g.forestBoltX = rand(50, GAME_W - 50);
+          sfx.thunder(mutedRef.current);
+        }
+      } else {
+        g.forestLightning = 0;
+      }
+
       // Compute proximity to nearest naughty kid for ominous dynamic village music!
       let kidProximity = 0;
       if (g.scene === "village") {
@@ -1274,14 +1298,16 @@ export default function App() {
           }
         }
       } else {
-        // Walking onto the Sleigh Pad hops Krampus into the Flying Sleigh (or flies home if already flying with kids!)
-        const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
-        if (sleighDist < 36 && k.sleighCooldown <= 0) {
-          if (!k.inSleigh) {
-            toggleSleigh();
-          } else if (k.basket.length > 0) {
-            startFlightHome();
-            return;
+        // Walking onto the Sleigh Pad hops Krampus into the Flying Sleigh (disabled in Forest Chase!)
+        if (!isForestWolf) {
+          const sleighDist = Math.hypot(k.x - (g.sleigh.x + 28), k.y - (g.sleigh.y + 14));
+          if (sleighDist < 36 && k.sleighCooldown <= 0) {
+            if (!k.inSleigh) {
+              toggleSleigh();
+            } else if (k.basket.length > 0) {
+              startFlightHome();
+              return;
+            }
           }
         }
 
@@ -1919,12 +1945,39 @@ export default function App() {
       const lvl = getLevelConfig(g.level);
       const isForest = lvl.theme === "forest";
       const isPeak = lvl.theme === "peak";
+      const forestFlash = isForest && (g.forestLightning ?? 0) > 0;
 
-      // Night Sky (changes per level!)
-      ctx.fillStyle = isForest ? "#0b1a1e" : isPeak ? "#140f2d" : "#121629";
+      // Night Sky (moody storm sky with lightning flashes in Forest Chase!)
+      ctx.fillStyle = forestFlash
+        ? "#52708a"
+        : isForest
+          ? "#070d12"
+          : isPeak
+            ? "#140f2d"
+            : "#121629";
       ctx.fillRect(0, 0, GAME_W, 66);
-      ctx.fillStyle = isForest ? "#122b2e" : isPeak ? "#24194d" : "#1b2240";
+      ctx.fillStyle = forestFlash
+        ? "#3d566e"
+        : isForest
+          ? "#0c191c"
+          : isPeak
+            ? "#24194d"
+            : "#1b2240";
       ctx.fillRect(0, 38, GAME_W, 28);
+
+      // Jagged pixel lightning bolt streaking through the stormy Forest Chase sky!
+      if (forestFlash && (g.forestLightning ?? 0) > 0.14) {
+        const bx = Math.round(g.forestBoltX ?? 180);
+        ctx.strokeStyle = "#e0f7ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, 0);
+        ctx.lineTo(bx - 10, 18);
+        ctx.lineTo(bx + 4, 30);
+        ctx.lineTo(bx - 8, 52);
+        ctx.lineTo(bx + 2, 68);
+        ctx.stroke();
+      }
 
       // Shimmering Aurora Borealis for Level 3: Candy Cane Peak!
       if (isPeak) {
@@ -1938,48 +1991,72 @@ export default function App() {
       }
 
       for (const st of g.stars) {
+        if (isForest && st.x % 3 !== 0) continue; // Darker cloudier sky in the moody forest
         const bright = Math.sin(g.clock * 3 + st.phase) > 0;
         ctx.fillStyle = bright ? "#fff8d6" : "#6c7a9c";
         ctx.fillRect(st.x, st.y, 1, 1);
       }
 
-      // Pixel Moon
-      ctx.fillStyle = isForest ? "#d8f3dc" : "#fff3b0";
+      // Pixel Moon (eerie pale sliver-glow in the moody forest)
+      ctx.fillStyle = isForest ? "#b7d5c8" : "#fff3b0";
       ctx.fillRect(306, 10, 16, 16);
       ctx.fillRect(304, 12, 20, 12);
       ctx.fillRect(308, 8, 12, 20);
-      ctx.fillStyle = isForest ? "#b7e4c7" : "#e9d884";
+      ctx.fillStyle = isForest ? "#84a59d" : "#e9d884";
       ctx.fillRect(310, 13, 3, 3);
       ctx.fillRect(315, 19, 2, 2);
 
       // Distant hills
-      ctx.fillStyle = isForest ? "#1b4332" : isPeak ? "#b8c0ff" : "#c8ddf0";
+      ctx.fillStyle = isForest ? "#0d211b" : isPeak ? "#b8c0ff" : "#c8ddf0";
       for (let x = 0; x < GAME_W; x += 4) {
         const h = Math.floor(Math.sin(x * 0.03) * 6 + Math.cos(x * 0.07) * 3);
         ctx.fillRect(x, 56 + h, 4, 20);
       }
 
-      // Playable Ground
-      ctx.fillStyle = isForest ? "#cde8d5" : isPeak ? "#dff5ff" : "#e6f2ff";
+      // Playable Ground (dark mossy forest floor with almost no snow in Level 2!)
+      ctx.fillStyle = isForest ? "#1b2e26" : isPeak ? "#dff5ff" : "#e6f2ff";
       ctx.fillRect(0, 66, GAME_W, GAME_H - 66);
 
-      ctx.fillStyle = isForest ? "#b5d9c2" : isPeak ? "#c6ebff" : "#d4e7fa";
-      ctx.fillRect(0, 66, GAME_W, 4);
-      ctx.fillRect(88, 108, 42, 3);
-      ctx.fillRect(218, 154, 56, 3);
-      ctx.fillRect(142, 186, 48, 3);
+      ctx.fillStyle = isForest ? "#14241e" : isPeak ? "#c6ebff" : "#d4e7fa";
+      ctx.fillRect(0, 66, GAME_W, 5);
+      ctx.fillRect(88, 108, 42, 4);
+      ctx.fillRect(218, 154, 56, 4);
+      ctx.fillRect(142, 186, 48, 4);
+
+      if (isForest) {
+        // Subtle mossy patches & tiny sparse frost flecks on the dark forest ground
+        ctx.fillStyle = "#243b30";
+        ctx.fillRect(66, 94, 34, 6);
+        ctx.fillRect(174, 128, 44, 6);
+        ctx.fillRect(262, 166, 38, 6);
+        ctx.fillStyle = "rgba(216, 243, 255, 0.22)";
+        ctx.fillRect(110, 146, 12, 2);
+        ctx.fillRect(240, 102, 10, 2);
+        ctx.fillRect(298, 188, 14, 2);
+      }
 
       // Horizon backdrop per level
       if (isForest) {
-        // Dense spooky pine forest lining the entire horizon!
-        for (let tx = 4; tx < GAME_W - 16; tx += 26) {
-          drawSprite(ctx, PINE_TREE, PINE_PALETTE, tx, 40 + ((tx * 7) % 8), 1.7);
+        // Big towering dark pine trees lining the entire stormy horizon!
+        for (let tx = -6; tx < GAME_W - 10; tx += 22) {
+          drawSprite(
+            ctx,
+            TALL_FOREST_TREE,
+            TALL_FOREST_PALETTE,
+            tx,
+            16 + ((tx * 13) % 10),
+            2.3,
+          );
         }
-        // Drifting glowing forest fireflies!
-        for (let f = 0; f < 10; f++) {
-          const fx = (f * 39 + Math.sin(g.clock * 1.4 + f) * 18 + GAME_W) % GAME_W;
-          const fy = 58 + Math.cos(g.clock * 1.8 + f * 2) * 28 + (f % 3) * 28;
-          ctx.fillStyle = f % 2 === 0 ? "#ccff33" : "#c77dff";
+        // Low rolling moody forest mist + faint fireflies
+        ctx.fillStyle = "rgba(183, 228, 199, 0.08)";
+        const mistShift = Math.round((g.clock * 10) % GAME_W);
+        ctx.fillRect(mistShift - GAME_W, 74, GAME_W, 14);
+        ctx.fillRect(mistShift, 74, GAME_W, 14);
+        for (let f = 0; f < 8; f++) {
+          const fx = (f * 47 + Math.sin(g.clock * 1.4 + f) * 18 + GAME_W) % GAME_W;
+          const fy = 62 + Math.cos(g.clock * 1.8 + f * 2) * 28 + (f % 3) * 28;
+          ctx.fillStyle = f % 2 === 0 ? "#ccff33" : "#9d4edd";
           ctx.fillRect(Math.round(fx), Math.round(fy), 2, 2);
         }
       } else if (isPeak) {
@@ -2008,13 +2085,15 @@ export default function App() {
         }
       }
 
-      // Drop-off Sleigh Zone mat
-      ctx.fillStyle =
-        g.krampus.basket.length > 0 ? "rgba(255, 202, 58, 0.25)" : "rgba(157, 2, 8, 0.12)";
-      ctx.fillRect(4, 114, 58, 38);
-      ctx.strokeStyle = g.krampus.basket.length >= BASKET_CAPACITY ? "#ffca3a" : "#9d0208";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(4.5, 114.5, 57, 37);
+      // Drop-off Sleigh Zone mat (hidden in Forest Chase!)
+      if (!isForest) {
+        ctx.fillStyle =
+          g.krampus.basket.length > 0 ? "rgba(255, 202, 58, 0.25)" : "rgba(157, 2, 8, 0.12)";
+        ctx.fillRect(4, 114, 58, 38);
+        ctx.strokeStyle = g.krampus.basket.length >= BASKET_CAPACITY ? "#ffca3a" : "#9d0208";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(4.5, 114.5, 57, 37);
+      }
 
       const renderables = [];
 
@@ -2029,45 +2108,55 @@ export default function App() {
               if (obs.kind === "candy") {
                 drawSprite(ctx, CANDY_CANE, CANDY_CANE_PALETTE, Math.round(obs.x - 8), Math.round(obs.y - 24), 2);
               } else {
-                drawSprite(ctx, PINE_TREE, PINE_PALETTE, Math.round(obs.x - 13), Math.round(obs.y - 28), 1.9);
+                // Big towering dark pine tree inside the Forest Chase yard!
+                drawSprite(
+                  ctx,
+                  TALL_FOREST_TREE,
+                  TALL_FOREST_PALETTE,
+                  Math.round(obs.x - 18),
+                  Math.round(obs.y - 54),
+                  2.5,
+                );
               }
             },
           });
         }
       }
 
-      renderables.push({
-        y: g.sleigh.y + 18,
-        draw: () => {
-          // Only draw parked sleigh on the pad when Krampus isn't currently flying it!
-          if (!g.krampus.inSleigh) {
-            const bounceY = g.sleigh.bounceTimer > 0 ? -Math.sin(g.sleigh.bounceTimer * 25) * 3 : 0;
-            ctx.fillStyle = "rgba(20, 30, 55, 0.22)";
-            ctx.fillRect(g.sleigh.x + 4, g.sleigh.y + 18, 38, 4);
-            drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, g.sleigh.x, g.sleigh.y + bounceY, 2);
+      if (!isForest) {
+        renderables.push({
+          y: g.sleigh.y + 18,
+          draw: () => {
+            // Only draw parked sleigh on the pad when Krampus isn't currently flying it!
+            if (!g.krampus.inSleigh) {
+              const bounceY = g.sleigh.bounceTimer > 0 ? -Math.sin(g.sleigh.bounceTimer * 25) * 3 : 0;
+              ctx.fillStyle = "rgba(20, 30, 55, 0.22)";
+              ctx.fillRect(g.sleigh.x + 4, g.sleigh.y + 18, 38, 4);
+              drawSprite(ctx, SLEIGH, SLEIGH_PALETTE, g.sleigh.x, g.sleigh.y + bounceY, 2);
 
-            if (g.phase === "playing") {
-              const flash = Math.floor(g.clock * 6) % 2 === 0;
+              if (g.phase === "playing") {
+                const flash = Math.floor(g.clock * 6) % 2 === 0;
+                ctx.font = 'bold 5px "Press Start 2P", monospace';
+                ctx.textAlign = "center";
+                const label = g.krampus.basket.length > 0 ? "FLY HOME!" : "FLY SLEIGH!";
+                ctx.fillStyle = "#121629";
+                ctx.fillText(label, g.sleigh.x + 26, g.sleigh.y - 4 + (flash ? -1 : 0));
+                ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#00d4ff";
+                ctx.fillText(label, g.sleigh.x + 25, g.sleigh.y - 5 + (flash ? -1 : 0));
+              }
+            } else {
               ctx.font = 'bold 5px "Press Start 2P", monospace';
               ctx.textAlign = "center";
-              const label = g.krampus.basket.length > 0 ? "FLY HOME!" : "FLY SLEIGH!";
-              ctx.fillStyle = "#121629";
-              ctx.fillText(label, g.sleigh.x + 26, g.sleigh.y - 4 + (flash ? -1 : 0));
-              ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#00d4ff";
-              ctx.fillText(label, g.sleigh.x + 25, g.sleigh.y - 5 + (flash ? -1 : 0));
+              ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#0096c7";
+              ctx.fillText(
+                g.krampus.basket.length > 0 ? "FLY HOME!" : "SLEIGH PAD",
+                g.sleigh.x + 26,
+                g.sleigh.y + 14,
+              );
             }
-          } else {
-            ctx.font = 'bold 5px "Press Start 2P", monospace';
-            ctx.textAlign = "center";
-            ctx.fillStyle = g.krampus.basket.length > 0 ? "#ffca3a" : "#0096c7";
-            ctx.fillText(
-              g.krampus.basket.length > 0 ? "FLY HOME!" : "SLEIGH PAD",
-              g.sleigh.x + 26,
-              g.sleigh.y + 14,
-            );
-          }
-        },
-      });
+          },
+        });
+      }
 
       for (const kid of g.kids) {
         renderables.push({
@@ -2262,9 +2351,17 @@ export default function App() {
         drawPopupText(ctx, pop.text, pop.x, pop.y, pop.color);
       }
 
-      ctx.fillStyle = "#ffffff";
-      for (const s of g.snow) {
+      ctx.fillStyle = isForest ? "rgba(216, 243, 255, 0.45)" : "#ffffff";
+      g.snow.forEach((s, idx) => {
+        // Much less snow in the moody Forest Chase level!
+        if (isForest && idx % 4 !== 0) return;
         ctx.fillRect(Math.round(s.x), Math.round(s.y), s.size, s.size);
+      });
+
+      // Dramatic lightning flash illumination across the moody forest!
+      if (forestFlash) {
+        ctx.fillStyle = `rgba(216, 243, 255, ${Math.min(0.28, (g.forestLightning ?? 0) * 0.85)})`;
+        ctx.fillRect(0, 0, GAME_W, GAME_H);
       }
 
       if (pointerTargetRef.current && g.phase === "playing") {
@@ -2540,16 +2637,18 @@ export default function App() {
                 </button>
               ) : (
                 <div style={styles.touchSubRow}>
-                  <button
-                    type="button"
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      toggleSleigh();
-                    }}
-                    style={styles.touchFlyBtn}
-                  >
-                    {inSleigh ? "LAND" : "FLY!"}
-                  </button>
+                  {hud.levelName !== "FOREST CHASE" && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        toggleSleigh();
+                      }}
+                      style={styles.touchFlyBtn}
+                    >
+                      {inSleigh ? "LAND" : "FLY!"}
+                    </button>
+                  )}
                   {hud.basketCount > 0 && (
                     <button
                       type="button"
@@ -2559,7 +2658,7 @@ export default function App() {
                       }}
                       style={styles.touchHomeBtn}
                     >
-                      HOME ({hud.basketCount})
+                      LAIR ({hud.basketCount})
                     </button>
                   )}
                 </div>
@@ -2607,14 +2706,16 @@ export default function App() {
                     >
                       SCOOP! (SPACE)
                     </button>
-                    <button
-                      type="button"
-                      onClick={toggleSleigh}
-                      className="kf-desktop-only"
-                      style={styles.flyBtn}
-                    >
-                      {inSleigh ? "LAND SLEIGH" : "FLY SLEIGH!"}
-                    </button>
+                    {hud.levelName !== "FOREST CHASE" && (
+                      <button
+                        type="button"
+                        onClick={toggleSleigh}
+                        className="kf-desktop-only"
+                        style={styles.flyBtn}
+                      >
+                        {inSleigh ? "LAND SLEIGH" : "FLY SLEIGH!"}
+                      </button>
+                    )}
                     {hud.basketCount > 0 && (
                       <button
                         type="button"
@@ -2622,7 +2723,9 @@ export default function App() {
                         className="kf-desktop-only"
                         style={styles.primarySmallBtn}
                       >
-                        FLY HOME! ({hud.basketCount})
+                        {hud.levelName === "FOREST CHASE"
+                          ? `TO LAIR! (${hud.basketCount})`
+                          : `FLY HOME! (${hud.basketCount})`}
                       </button>
                     )}
                     {hud.basketCount === 0 && hud.homeCount > 0 && (

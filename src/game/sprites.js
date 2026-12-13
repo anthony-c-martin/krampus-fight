@@ -320,6 +320,40 @@ export const PINE_PALETTE = {
   B: "#6f4518",
 };
 
+// Big Towering Moody Forest Pine (14x24) — dark evergreen canopy, minimal snow, thick trunk!
+export const TALL_FOREST_TREE = [
+  "......gg......",
+  ".....gGGg.....",
+  "....gGGGGg....",
+  ".....GGGG.....",
+  "....gGGGGg....",
+  "...gGGGGGGg...",
+  "..gGGgGGgGGg..",
+  "....gGGGGg....",
+  "...gGGGGGGg...",
+  "..gGGGGGGGGg..",
+  ".gGGgGGGGgGGg.",
+  "...gGGGGGGg...",
+  "..gGGGGGGGGg..",
+  ".gGGGGGGGGGGg.",
+  "gGGgGGGGGGgGGg",
+  ".gGGGGGGGGGGg.",
+  "gGGGGGGGGGGGGg",
+  "ggGGgGGGGgGGgg",
+  ".....BBBB.....",
+  ".....BbbB.....",
+  ".....BbbB.....",
+  ".....BbbB.....",
+  "....BBbbBB....",
+];
+
+export const TALL_FOREST_PALETTE = {
+  g: "#0b241d", // deep shadow pine
+  G: "#1b4332", // dark moody evergreen
+  B: "#3b2316", // dark bark
+  b: "#26150c", // bark shadow
+};
+
 // Cozy Village Cottage (20x16)
 export const COTTAGE = [
   ".........RR.........",
