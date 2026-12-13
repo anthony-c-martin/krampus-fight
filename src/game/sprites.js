@@ -758,3 +758,222 @@ export const CANDY_CANE_PALETTE = {
   R: "#ff1e42",
   W: "#ffffff",
 };
+
+// ============================================================
+// LEVEL 4: 1-ON-1 ZOOMED-IN BOXING MATCH WITH SANTA!
+// ============================================================
+
+// Boxer Krampus (22x20, facing right) with chunky red boxing gloves!
+export const BOXER_KRAMPUS_IDLE = [
+  ".....HH....HH.........",
+  "....Hhh....Hhh........",
+  ".....hFFFFFFh.........",
+  "....FFRRRRRRFF........",
+  "....FREPRREPRF........",
+  "...FFRRRRRRRRFF.......",
+  "....FFRRPPRRFF........",
+  ".....FFRTTTFF...GGG...",
+  "....fFFfFFfFF..GGgGG..",
+  "...fFFFFFFFFF..GGGGG..",
+  "...fFF.fFFCCFF..GGG...",
+  "...GGG.FFFFFFf........",
+  "..GGgGGFFFFFFf........",
+  "...GGG.fFFfFF.........",
+  ".......fFF.FF.........",
+  "......fFF..fFF........",
+  "......KKK..KKK........",
+];
+
+export const BOXER_KRAMPUS_PUNCH = [
+  ".....HH....HH.........",
+  "....Hhh....Hhh........",
+  ".....hFFFFFFh.........",
+  "....FFRRRRRRFF........",
+  "....FREPRREPRF........",
+  "...FFRRRRRRRRFF.......",
+  "....FFRRPPRRFF........",
+  ".....FFRTTTFF.....GGG.",
+  "....fFFfFFFFFFFRRGGgGG",
+  "...fFFFFFFFFFFFFFGGGGG",
+  "...fFF.fFFCCFF....GGG.",
+  ".......FFFFFFf........",
+  ".......FFFFFFf........",
+  "......fFFfFFf.........",
+  ".....fFF..fFF.........",
+  "....fFF....fFF........",
+  "....KKK....KKK........",
+];
+
+export const BOXER_KRAMPUS_BLOCK = [
+  ".....HH....HH.........",
+  "....Hhh....Hhh........",
+  ".....hFFFFFFh.........",
+  "....FFRRRRRRFF........",
+  "....FREPRREPRF.GGG....",
+  "...FFRRRRRRRR.GGgGG...",
+  "....FFRRPPRR..GGGGG...",
+  ".....FFRTTT...GGgGG...",
+  "....fFFfFFfFF..GGG....",
+  "...fFFFFFFFFF.........",
+  "...fFFfFFCCFF.........",
+  "......FFFFFFf.........",
+  "......FFFFFFf.........",
+  "......fFFfFF..........",
+  "......fFF.FF..........",
+  ".....fFF..fFF.........",
+  ".....KKK..KKK.........",
+];
+
+export function drawRainbowBoxerKrampus(ctx, grid, x, y, scale = 4, clock = 0, hitFlash = false) {
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const startX = Math.round(x);
+  const startY = Math.round(y);
+  const shift = Math.floor(clock * 6);
+
+  for (let r = 0; r < rows; r++) {
+    const row = grid[r];
+    const bandIdx = (Math.floor(r / 2) + shift) % RAINBOW_COLORS.length;
+    for (let c = 0; c < cols; c++) {
+      const ch = row[c];
+      if (ch === "." || ch === " ") continue;
+      let color;
+      if (hitFlash) {
+        color = ch === "P" ? "#121629" : "#ffffff";
+      } else if (ch === "R" || ch === "F") {
+        color = RAINBOW_COLORS[bandIdx];
+      } else if (ch === "f") {
+        color = RAINBOW_DARK[bandIdx];
+      } else if (ch === "G") {
+        color = "#ff1e42"; // bright boxing gloves
+      } else if (ch === "g") {
+        color = "#ffccd5"; // glove shine
+      } else if (ch === "H") {
+        color = "#fff3b0";
+      } else if (ch === "h") {
+        color = RAINBOW_COLORS[(bandIdx + 4) % RAINBOW_COLORS.length];
+      } else {
+        color = KRAMPUS_PALETTE[ch];
+      }
+      if (!color) continue;
+      ctx.fillStyle = color;
+      ctx.fillRect(startX + c * scale, startY + r * scale, scale, scale);
+    }
+  }
+}
+
+// Jolly Boxer Santa Claus (22x20, facing left!) with festive green boxing gloves & big white beard
+export const SANTA_BOXER_IDLE = [
+  "..........RRRRR.......",
+  "........RRRRRRRRW.....",
+  ".......RRRRRRRRRWW....",
+  ".......WWWWWWWWWW.....",
+  ".......WSSSSSSSSW.....",
+  ".......WSPssPSsSW.....",
+  ".......WSSnSSsSSW.....",
+  "...GGG.WWWWWWWWWW.....",
+  "..GGgGGWWWWWWWWWW.....",
+  "..GGGGGRRRRRRRRRR.....",
+  "...GGG.RRRRRRRRRR.GGG.",
+  ".......RRRRRRRRRRGGgGG",
+  ".......BBBBYYBBBB.GGG.",
+  ".......RRRRRRRRRR.....",
+  ".......WWWWWWWWWW.....",
+  ".......RRR....RRR.....",
+  "......KKKK....KKKK....",
+];
+
+// Santa winding up a big HO-HO-HAYMAKER!
+export const SANTA_BOXER_WINDUP = [
+  "..........RRRRR.......",
+  "........RRRRRRRRW.....",
+  ".......RRRRRRRRRWW....",
+  ".......WWWWWWWWWW.....",
+  ".......WSSSSSSSSW.....",
+  ".......WSPssPSsSW.....",
+  ".......WSSnSSsSSW.....",
+  ".......WWWWWWWWWW.GGG.",
+  ".......WWWWWWWWW.GGgGG",
+  "......RRRRRRRRRRRGGGGG",
+  "......RRRRRRRRRRRRGGG.",
+  "......RRRRRRRRRRR.....",
+  ".......BBBBYYBBBB.....",
+  ".......RRRRRRRRRR.....",
+  ".......WWWWWWWWWW.....",
+  "......RRR.....RRR.....",
+  ".....KKKK.....KKKK....",
+];
+
+// Santa throwing his big green-gloved punch to the left!
+export const SANTA_BOXER_PUNCH = [
+  "..........RRRRR.......",
+  "........RRRRRRRRW.....",
+  ".......RRRRRRRRRWW....",
+  ".......WWWWWWWWWW.....",
+  ".......WSSSSSSSSW.....",
+  ".......WSPssPSsSW.....",
+  ".......WSSnSSsSSW.....",
+  ".GGG...WWWWWWWWWW.....",
+  "GGgGGRRWWWWWWWWWW.....",
+  "GGGGGRRRRRRRRRRRR.....",
+  ".GGG...RRRRRRRRRR.....",
+  ".......RRRRRRRRRR.....",
+  ".......BBBBYYBBBB.....",
+  ".......RRRRRRRRRR.....",
+  ".......WWWWWWWWWW.....",
+  "......RRR.....RRR.....",
+  ".....KKKK.....KKKK....",
+];
+
+// Dizzy knocked-out Santa with X eyes!
+export const SANTA_BOXER_KO = [
+  "..........RRRRR.......",
+  "........RRRRRRRRW.....",
+  ".......RRRRRRRRRWW....",
+  ".......WWWWWWWWWW.....",
+  ".......WSSSSSSSSW.....",
+  ".......WSXssXSsSW.....",
+  ".......WSSoSSsSSW.....",
+  ".......WWWWWWWWWW.....",
+  ".......WWWWWWWWWW.....",
+  "......RRRRRRRRRRR.....",
+  ".....GRRRRRRRRRRRG....",
+  "....GGGRRRRRRRRRGGG...",
+  ".......BBBBYYBBBB.....",
+  ".......RRRRRRRRRR.....",
+  ".......WWWWWWWWWW.....",
+  ".......RRR....RRR.....",
+  "......KKKK....KKKK....",
+];
+
+export const SANTA_PALETTE = {
+  R: "#d90429", // Santa suit red
+  W: "#ffffff", // fluffy trim & beard
+  S: "#ffcdb2", // rosy face
+  s: "#f4a261", // face shade
+  n: "#ff595e", // cherry nose
+  P: "#121629", // eyes
+  X: "#121629", // dizzy eyes
+  o: "#9d0208", // surprised mouth
+  G: "#2a9d8f", // festive green boxing gloves
+  g: "#95d5b2", // glove shine
+  B: "#1a1423", // black belt
+  Y: "#ffd166", // gold buckle
+  K: "#1a1423", // boots
+};
+
+export const SANTA_HIT_PALETTE = {
+  R: "#ffffff",
+  W: "#ffffff",
+  S: "#ffccd5",
+  s: "#ff8fa3",
+  n: "#ffe600",
+  P: "#121629",
+  X: "#121629",
+  o: "#121629",
+  G: "#ffffff",
+  g: "#ffffff",
+  B: "#ffccd5",
+  Y: "#ffe600",
+  K: "#ffffff",
+};

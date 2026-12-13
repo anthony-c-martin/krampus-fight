@@ -7,6 +7,9 @@ import {
   BAT_PALETTE,
   BED_PALETTES,
   BED_SPRITE,
+  BOXER_KRAMPUS_BLOCK,
+  BOXER_KRAMPUS_IDLE,
+  BOXER_KRAMPUS_PUNCH,
   BROCCOLI_PALETTE,
   BROCCOLI_SPRITE,
   BROOM_PALETTE,
@@ -44,6 +47,12 @@ import {
   REINDEER_PALETTE,
   REINDEER_WALK_1,
   REINDEER_WALK_2,
+  SANTA_BOXER_IDLE,
+  SANTA_BOXER_KO,
+  SANTA_BOXER_PUNCH,
+  SANTA_BOXER_WINDUP,
+  SANTA_HIT_PALETTE,
+  SANTA_PALETTE,
   SKULL_PALETTE,
   SKULL_SPRITE,
   SLEIGH,
@@ -61,6 +70,7 @@ import {
   TORCH_2,
   TORCH_PALETTE,
   WOLF_KRAMPUS_PALETTE,
+  drawRainbowBoxerKrampus,
   drawRainbowKrampus,
   drawSprite,
 } from "./game/sprites.js";
@@ -113,6 +123,22 @@ const LEVELS = [
       { x: 176, y: 174, kind: "candy", radius: 11 },
     ],
   },
+  {
+    id: 4,
+    name: "SANTA BOXING!",
+    theme: "boxing",
+    goalKids: 1,
+    kidSpeedMult: 1.0,
+    reindeerSpeed: 64,
+    obstacles: [],
+  },
+];
+
+const SANTA_QUIPS = [
+  "HO HO... POW!",
+  "NAUGHTY LIST!",
+  "COOKIES POWER!",
+  "CHIMNEY HOOK!",
 ];
 
 function getLevelConfig(levelNum) {
@@ -524,21 +550,72 @@ export default function App() {
     });
   }
 
+  function initBoxingMatch(levelNum) {
+    const roundScale = Math.floor((levelNum - 1) / LEVELS.length);
+    return {
+      krampusX: 112,
+      krampusHp: 100,
+      krampusMaxHp: 100,
+      krampusPunchTimer: 0,
+      krampusPunchCooldown: 0,
+      krampusHitFlash: 0,
+      krampusBlocking: false,
+      santaX: 248,
+      santaHp: 100 + roundScale * 25,
+      santaMaxHp: 100 + roundScale * 25,
+      santaState: "idle", // "idle" | "windup" | "punch" | "stunned" | "ko"
+      santaStateTimer: 1.3,
+      santaHitFlash: 0,
+      santaMoveDir: -1,
+      santaQuip: "HO HO HO!",
+      shakeTimer: 0,
+      result: null, // null | "win" | "lose"
+      resultTimer: 0,
+      crowdSeed: Array.from({ length: 14 }, (_, i) => ({
+        x: 24 + i * 24,
+        color: RAINBOW_COLORS[i % RAINBOW_COLORS.length],
+        phase: i * 0.7,
+      })),
+    };
+  }
+
+  function startSantaBoxing(g) {
+    g.scene = "boxing";
+    g.goHomeTimer = 0;
+    g.flyingHome = null;
+    g.krampus.inSleigh = false;
+    setInSleigh(false);
+    pointerTargetRef.current = null;
+    g.popups = [];
+    g.particles = [];
+    g.boxing = initBoxingMatch(g.level);
+    setScene("boxing");
+    sfx.boxingBell(mutedRef.current);
+    g.popups.push({
+      x: GAME_W / 2,
+      y: 78,
+      text: "DING DING! BOX SANTA!",
+      color: "#ffe600",
+      life: 1.7,
+    });
+    const activeLvl = getLevelConfig(g.level);
+    setHud({
+      score: g.score,
+      highScore: g.highScore,
+      scoopedTotal: g.scoopedTotal,
+      basketCount: 0,
+      homeCount: g.homeKids.length,
+      level: g.level,
+      levelName: activeLvl.name,
+      levelProgress: 0,
+      levelGoal: activeLvl.goalKids,
+      timeLeft: Math.ceil(g.timeLeft),
+    });
+  }
+
   function returnToVillage() {
     const g = stateRef.current;
     if (!g || g.scene === "village") return;
-    g.scene = "village";
-    g.goHomeTimer = 0;
-    g.flyingHome = null;
-    pointerTargetRef.current = null;
-    g.krampus.x = 78;
-    g.krampus.y = 136;
-    g.krampus.facingLeft = false;
-    g.krampus.inSleigh = false;
-    setInSleigh(false);
-    g.popups = [];
-    g.particles = [];
-    setScene("village");
 
     // Advance to the next level and reset the 60s timer!
     if (g.pendingLevelUp) {
@@ -547,6 +624,26 @@ export default function App() {
       g.levelKidsDelivered = 0;
       g.timeLeft = ROUND_SECONDS;
       const nextLvl = getLevelConfig(g.level);
+
+      // Level 4 (and every 4th level): 1-on-1 Zoomed-In Boxing Match with Santa!
+      if (nextLvl.theme === "boxing") {
+        startSantaBoxing(g);
+        return;
+      }
+
+      g.scene = "village";
+      g.goHomeTimer = 0;
+      g.flyingHome = null;
+      pointerTargetRef.current = null;
+      g.krampus.x = 78;
+      g.krampus.y = 136;
+      g.krampus.facingLeft = false;
+      g.krampus.inSleigh = false;
+      setInSleigh(false);
+      g.popups = [];
+      g.particles = [];
+      setScene("village");
+
       g.obstacles = nextLvl.obstacles;
       g.reindeer = null;
       g.reindeerSpawnTimer = 6.5;
@@ -579,9 +676,22 @@ export default function App() {
         levelGoal: nextLvl.goalKids,
         timeLeft: ROUND_SECONDS,
       });
-    } else {
-      sfx.stomp(mutedRef.current);
+      return;
     }
+
+    g.scene = "village";
+    g.goHomeTimer = 0;
+    g.flyingHome = null;
+    pointerTargetRef.current = null;
+    g.krampus.x = 78;
+    g.krampus.y = 136;
+    g.krampus.facingLeft = false;
+    g.krampus.inSleigh = false;
+    setInSleigh(false);
+    g.popups = [];
+    g.particles = [];
+    setScene("village");
+    sfx.stomp(mutedRef.current);
   }
 
   function startGame(nextMode = mode) {
@@ -613,6 +723,91 @@ export default function App() {
     sfx.unlock();
     const g = stateRef.current;
     if (!g || g.phase !== "playing" || g.flyingHome) return;
+
+    // Level 4: 1-on-1 Zoomed-In Boxing Match with Santa!
+    if (g.scene === "boxing" && g.boxing) {
+      const b = g.boxing;
+      if (b.result === "lose") {
+        startSantaBoxing(g);
+        return;
+      }
+      if (b.result === "win" || b.krampusPunchCooldown > 0) return;
+
+      b.krampusPunchTimer = 0.22;
+      b.krampusPunchCooldown = 0.3;
+      b.krampusBlocking = false;
+
+      const dist = b.santaX - b.krampusX;
+      if (dist <= 98) {
+        const isCounter = b.santaState === "windup" || b.santaState === "stunned";
+        const dmg = isCounter ? 15 : 10;
+        b.santaHp = Math.max(0, b.santaHp - dmg);
+        b.santaHitFlash = 0.22;
+        b.shakeTimer = 0.16;
+        b.santaX = Math.min(286, b.santaX + 16);
+        g.score += isCounter ? 75 : 50;
+        if (g.score > g.highScore) g.highScore = g.score;
+
+        sfx.punchHit(mutedRef.current);
+        g.popups.push({
+          x: b.santaX - 10,
+          y: 92,
+          text: isCounter ? "COUNTER POW! -15!" : pick(["POW!", "WHAM!", "RAINBOW JAB!"]),
+          color: isCounter ? "#ffe600" : "#ff66c4",
+          life: 0.85,
+        });
+
+        for (let p = 0; p < 16; p++) {
+          g.particles.push({
+            x: b.santaX - 24,
+            y: 132,
+            vx: rand(-90, 90),
+            vy: rand(-95, 20),
+            color: RAINBOW_COLORS[p % RAINBOW_COLORS.length],
+            size: 3,
+            life: rand(0.3, 0.7),
+          });
+        }
+
+        if (b.santaHp <= 0) {
+          b.santaState = "ko";
+          b.result = "win";
+          b.resultTimer = 3.0;
+          g.score += 1000;
+          if (g.score > g.highScore) g.highScore = g.score;
+          sfx.koFanfare(mutedRef.current);
+          g.popups.push({
+            x: GAME_W / 2,
+            y: 74,
+            text: "KO! KRAMPUS BEATS SANTA! +1000!",
+            color: "#ffe600",
+            life: 2.8,
+          });
+          for (let p = 0; p < 34; p++) {
+            g.particles.push({
+              x: b.santaX,
+              y: 118,
+              vx: rand(-120, 120),
+              vy: rand(-130, -20),
+              color: RAINBOW_COLORS[p % RAINBOW_COLORS.length],
+              size: 3,
+              life: rand(0.6, 1.3),
+            });
+          }
+        }
+      } else {
+        sfx.grabMiss(mutedRef.current);
+        g.popups.push({
+          x: b.krampusX + 34,
+          y: 112,
+          text: "SWOOSH!",
+          color: "#bde0fe",
+          life: 0.45,
+        });
+      }
+      return;
+    }
+
     const k = g.krampus;
     if (k.grabCooldown > 0) return;
 
@@ -1034,6 +1229,185 @@ export default function App() {
         scene: g.scene,
         proximity: kidProximity,
       });
+
+      // Level 4: 1-on-1 Zoomed-In Boxing Match with Santa update loop!
+      if (g.scene === "boxing" && g.boxing) {
+        const b = g.boxing;
+        const keys = keysRef.current;
+        b.krampusPunchTimer = Math.max(0, b.krampusPunchTimer - dt);
+        b.krampusPunchCooldown = Math.max(0, b.krampusPunchCooldown - dt);
+        b.krampusHitFlash = Math.max(0, b.krampusHitFlash - dt);
+        b.santaHitFlash = Math.max(0, b.santaHitFlash - dt);
+        b.shakeTimer = Math.max(0, b.shakeTimer - dt);
+
+        if (b.result === "win") {
+          b.resultTimer -= dt;
+          if (b.resultTimer <= 0) {
+            g.pendingLevelUp = true;
+            returnToVillage();
+            return;
+          }
+        } else if (!b.result) {
+          let moveX = 0;
+          if (keys.has("ArrowLeft") || keys.has("KeyA")) moveX -= 1;
+          if (keys.has("ArrowRight") || keys.has("KeyD")) moveX += 1;
+          b.krampusBlocking =
+            (keys.has("ArrowDown") || keys.has("KeyS")) && b.krampusPunchTimer <= 0;
+
+          if (moveX !== 0) {
+            pointerTargetRef.current = null;
+          } else if (pointerTargetRef.current) {
+            const pt = pointerTargetRef.current;
+            const dx = pt.x - b.krampusX;
+            if (Math.abs(dx) > 8) {
+              moveX = Math.sign(dx);
+            } else {
+              pointerTargetRef.current = null;
+              if (pt.autoScoop) triggerScoop();
+            }
+          }
+
+          if (!b.krampusBlocking && moveX !== 0) {
+            b.krampusX += moveX * 118 * dt;
+          }
+          b.krampusX = Math.max(58, Math.min(b.santaX - 66, b.krampusX));
+
+          // Santa Boxing AI: bob & weave, telegraph windup, throw festive haymaker!
+          b.santaStateTimer -= dt;
+          const gap = b.santaX - b.krampusX;
+
+          if (b.santaState === "idle") {
+            if (gap > 86) {
+              b.santaX -= 62 * dt;
+            } else if (gap < 68) {
+              b.santaX += 36 * dt;
+            } else {
+              b.santaX += Math.sin(g.clock * 4) * 28 * dt;
+            }
+            b.santaX = Math.max(b.krampusX + 66, Math.min(292, b.santaX));
+
+            if (b.santaStateTimer <= 0 && gap <= 104) {
+              b.santaState = "windup";
+              b.santaStateTimer = 0.58;
+              b.santaQuip = pick(SANTA_QUIPS);
+              g.popups.push({
+                x: b.santaX,
+                y: 84,
+                text: "WATCH OUT!",
+                color: "#ffe600",
+                life: 0.55,
+              });
+            }
+          } else if (b.santaState === "windup") {
+            if (b.santaStateTimer <= 0) {
+              b.santaState = "punch";
+              b.santaStateTimer = 0.28;
+              if (b.santaX - b.krampusX <= 98) {
+                if (b.krampusBlocking) {
+                  b.krampusHp = Math.max(1, b.krampusHp - 3);
+                  b.krampusX = Math.max(58, b.krampusX - 10);
+                  sfx.punchBlock(mutedRef.current);
+                  g.popups.push({
+                    x: b.krampusX + 18,
+                    y: 96,
+                    text: "BLOCKED!",
+                    color: "#00d4ff",
+                    life: 0.75,
+                  });
+                } else {
+                  b.krampusHp = Math.max(0, b.krampusHp - 16);
+                  b.krampusHitFlash = 0.26;
+                  b.shakeTimer = 0.2;
+                  b.krampusX = Math.max(58, b.krampusX - 24);
+                  sfx.punchHit(mutedRef.current);
+                  g.popups.push({
+                    x: b.krampusX + 12,
+                    y: 94,
+                    text: "HO-HO-WHAM! -16",
+                    color: "#ff3b5c",
+                    life: 0.9,
+                  });
+                  for (let p = 0; p < 12; p++) {
+                    g.particles.push({
+                      x: b.krampusX + 18,
+                      y: 132,
+                      vx: rand(-80, 60),
+                      vy: rand(-80, 20),
+                      color: p % 2 === 0 ? "#ff3b5c" : "#ffffff",
+                      size: 3,
+                      life: rand(0.3, 0.6),
+                    });
+                  }
+                  if (b.krampusHp <= 0) {
+                    b.result = "lose";
+                    sfx.krampusBump(mutedRef.current);
+                    g.popups.push({
+                      x: GAME_W / 2,
+                      y: 76,
+                      text: "SANTA WINS! PRESS SPACE FOR REMATCH!",
+                      color: "#ff595e",
+                      life: 3.0,
+                    });
+                  }
+                }
+              } else {
+                sfx.grabMiss(mutedRef.current);
+                g.popups.push({
+                  x: b.santaX - 30,
+                  y: 110,
+                  text: "DODGED!",
+                  color: "#38e54d",
+                  life: 0.65,
+                });
+              }
+            }
+          } else if (b.santaState === "punch") {
+            if (b.santaStateTimer <= 0) {
+              b.santaState = "stunned";
+              b.santaStateTimer = 0.45;
+            }
+          } else if (b.santaState === "stunned") {
+            if (b.santaStateTimer <= 0) {
+              b.santaState = "idle";
+              b.santaStateTimer = rand(1.1, 1.85);
+            }
+          }
+        }
+
+        for (let i = g.particles.length - 1; i >= 0; i--) {
+          const p = g.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 140 * dt;
+          p.life -= dt;
+          if (p.life <= 0) g.particles.splice(i, 1);
+        }
+        for (let i = g.popups.length - 1; i >= 0; i--) {
+          const pop = g.popups[i];
+          pop.y -= 18 * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) g.popups.splice(i, 1);
+        }
+
+        hudSyncTimer += dt;
+        if (hudSyncTimer >= 0.1) {
+          hudSyncTimer = 0;
+          const activeLvl = getLevelConfig(g.level);
+          setHud({
+            score: g.score,
+            highScore: g.highScore,
+            scoopedTotal: g.scoopedTotal,
+            basketCount: 0,
+            homeCount: g.homeKids.length,
+            level: g.level,
+            levelName: activeLvl.name,
+            levelProgress: b.result === "win" ? 1 : 0,
+            levelGoal: 1,
+            timeLeft: Math.ceil(g.timeLeft),
+          });
+        }
+        return;
+      }
 
       const keys = keysRef.current;
       let mx = 0;
@@ -1929,6 +2303,178 @@ export default function App() {
       }
     }
 
+    function drawBoxing(ctx, g) {
+      const b = g.boxing;
+      if (!b) return;
+
+      // Punch impact camera shake!
+      const shakeX = b.shakeTimer > 0 ? Math.round((Math.random() - 0.5) * 6) : 0;
+      const shakeY = b.shakeTimer > 0 ? Math.round((Math.random() - 0.5) * 6) : 0;
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      // 1. North Pole Boxing Arena Backdrop
+      ctx.fillStyle = "#0e1024";
+      ctx.fillRect(-10, -10, GAME_W + 20, GAME_H + 20);
+
+      // Sweeping golden arena spotlights
+      ctx.fillStyle = "rgba(255, 230, 0, 0.08)";
+      const sway1 = Math.sin(g.clock * 1.4) * 26;
+      const sway2 = Math.cos(g.clock * 1.2) * 26;
+      ctx.beginPath();
+      ctx.moveTo(80, 0);
+      ctx.lineTo(130 + sway1, 160);
+      ctx.lineTo(40 + sway1, 160);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(280, 0);
+      ctx.lineTo(320 + sway2, 160);
+      ctx.lineTo(230 + sway2, 160);
+      ctx.closePath();
+      ctx.fill();
+
+      // Cheering bouncing crowd silhouettes in the arena stands
+      for (const fan of b.crowdSeed) {
+        const bounce = Math.round(Math.abs(Math.sin(g.clock * 6 + fan.phase)) * 4);
+        ctx.fillStyle = "#1b2140";
+        ctx.fillRect(fan.x - 6, 84 - bounce, 12, 22);
+        ctx.fillStyle = fan.color;
+        ctx.fillRect(fan.x - 4, 76 - bounce, 8, 8);
+      }
+
+      // 2. Zoomed-In Boxing Ring Floor & Canvas Mat
+      ctx.fillStyle = "#1e3a8a";
+      ctx.fillRect(0, 148, GAME_W, GAME_H - 148);
+      ctx.fillStyle = "#dbeafe";
+      ctx.fillRect(10, 152, GAME_W - 20, GAME_H - 160);
+      ctx.strokeStyle = "#d90429";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(10, 152, GAME_W - 20, GAME_H - 160);
+
+      // Corner ring posts
+      ctx.fillStyle = "#d90429";
+      ctx.fillRect(4, 92, 12, 76);
+      ctx.fillStyle = "#2a9d8f";
+      ctx.fillRect(GAME_W - 16, 92, 12, 76);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(4, 90, 12, 5);
+      ctx.fillRect(GAME_W - 16, 90, 12, 5);
+
+      // Ring ropes behind fighters (candy-striped red/white/gold!)
+      ctx.fillStyle = "#ff1e42";
+      ctx.fillRect(14, 102, GAME_W - 28, 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(14, 118, GAME_W - 28, 3);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(14, 134, GAME_W - 28, 3);
+
+      // 3. HUGE ZOOMED-IN BOXERS (Scale = 4!)
+      const bobK = Math.round(Math.sin(g.clock * 7) * 2);
+      const bobS = Math.round(Math.cos(g.clock * 6.5) * 2);
+      const boxerScale = 4;
+
+      // Ground shadows
+      ctx.fillStyle = "rgba(18, 22, 41, 0.25)";
+      ctx.fillRect(Math.round(b.krampusX - 30), 188, 60, 8);
+      ctx.fillRect(Math.round(b.santaX - 30), 188, 60, 8);
+
+      // Rainbow Boxer Krampus on the left
+      const kSprite =
+        b.krampusPunchTimer > 0
+          ? BOXER_KRAMPUS_PUNCH
+          : b.krampusBlocking
+            ? BOXER_KRAMPUS_BLOCK
+            : BOXER_KRAMPUS_IDLE;
+      const kDrawX = Math.round(b.krampusX - 44 + (b.krampusPunchTimer > 0 ? 10 : 0));
+      const kDrawY = Math.round(122 + bobK);
+      drawRainbowBoxerKrampus(ctx, kSprite, kDrawX, kDrawY, boxerScale, g.clock, b.krampusHitFlash > 0);
+
+      // Jolly Boxer Santa on the right
+      const sSprite =
+        b.santaState === "ko"
+          ? SANTA_BOXER_KO
+          : b.santaState === "punch"
+            ? SANTA_BOXER_PUNCH
+            : b.santaState === "windup"
+              ? SANTA_BOXER_WINDUP
+              : SANTA_BOXER_IDLE;
+      const sPalette = b.santaHitFlash > 0 ? SANTA_HIT_PALETTE : SANTA_PALETTE;
+      const sDrawX = Math.round(b.santaX - 44 + (b.santaState === "punch" ? -12 : 0));
+      const sDrawY = Math.round(122 + (b.santaState === "ko" ? 8 : bobS));
+      drawSprite(ctx, sSprite, sPalette, sDrawX, sDrawY, boxerScale);
+
+      // Dizzy orbiting stars above knocked-out Santa!
+      if (b.santaState === "ko") {
+        for (let i = 0; i < 3; i++) {
+          const ang = g.clock * 6 + i * ((Math.PI * 2) / 3);
+          const sx = Math.round(b.santaX + Math.cos(ang) * 22);
+          const sy = Math.round(sDrawY - 2 + Math.sin(ang) * 6);
+          ctx.fillStyle = "#ffe600";
+          ctx.fillRect(sx, sy, 4, 4);
+        }
+      } else if (b.santaState === "windup") {
+        drawCaption(ctx, b.santaQuip, b.santaX, sDrawY - 6, {
+          bg: "rgba(217, 4, 41, 0.95)",
+          color: "#ffe600",
+          border: "#ffffff",
+        });
+      }
+
+      // 4. Big Retro Arcade Health Bars at top of screen!
+      // Krampus HP Bar (Left)
+      ctx.fillStyle = "#121629";
+      ctx.fillRect(14, 16, 134, 16);
+      ctx.strokeStyle = "#c77dff";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 16, 134, 16);
+      const kPct = Math.max(0, b.krampusHp / b.krampusMaxHp);
+      ctx.fillStyle = kPct > 0.3 ? "#38e54d" : "#ff3b5c";
+      ctx.fillRect(16, 18, Math.round(130 * kPct), 12);
+
+      // Santa HP Bar (Right)
+      ctx.fillStyle = "#121629";
+      ctx.fillRect(GAME_W - 148, 16, 134, 16);
+      ctx.strokeStyle = "#ff3b5c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(GAME_W - 148, 16, 134, 16);
+      const sPct = Math.max(0, b.santaHp / b.santaMaxHp);
+      const sBarW = Math.round(130 * sPct);
+      ctx.fillStyle = "#ff1e42";
+      ctx.fillRect(GAME_W - 16 - sBarW, 18, sBarW, 12);
+
+      // Labels for HP bars + VS badge
+      drawPopupText(ctx, "KRAMPUS", 56, 10, "#c77dff");
+      drawPopupText(ctx, "VS", GAME_W / 2, 24, "#ffe600");
+      drawPopupText(ctx, "SANTA", GAME_W - 50, 10, "#ff595e");
+
+      // Controls hint right on the ring apron
+      if (!b.result) {
+        drawCaption(
+          ctx,
+          "◀ ▶ STEP   •   ▼ BLOCK   •   SPACE PUNCH!",
+          GAME_W / 2,
+          GAME_H - 11,
+          {
+            bg: "rgba(18, 22, 41, 0.88)",
+            color: "#fff3b0",
+            border: "#ffd166",
+          },
+        );
+      }
+
+      // Particles & floating comic POW! popups
+      for (const p of g.particles) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      }
+      for (const pop of g.popups) {
+        drawPopupText(ctx, pop.text, pop.x, pop.y, pop.color);
+      }
+
+      ctx.restore();
+    }
+
     function draw() {
       const canvas = canvasRef.current;
       const g = stateRef.current;
@@ -1939,6 +2485,11 @@ export default function App() {
 
       if (g.scene === "home") {
         drawKrampusHome(ctx, g);
+        return;
+      }
+
+      if (g.scene === "boxing") {
+        drawBoxing(ctx, g);
         return;
       }
 
@@ -2396,6 +2947,25 @@ export default function App() {
     const g = stateRef.current;
     const k = g.krampus;
 
+    // Level 4: In the Santa Boxing Ring, tapping Santa steps in & punches, tapping left steps back!
+    if (g.scene === "boxing" && g.boxing) {
+      const b = g.boxing;
+      if (b.result === "lose") {
+        startSantaBoxing(g);
+        return;
+      }
+      if (Math.abs(x - b.santaX) < 62 || x > b.krampusX + 35) {
+        if (b.santaX - b.krampusX <= 98) {
+          triggerScoop();
+        } else {
+          pointerTargetRef.current = { x: b.santaX - 76, y: 150, autoScoop: true };
+        }
+      } else {
+        pointerTargetRef.current = { x: Math.max(58, x), y: 150, autoScoop: false };
+      }
+      return;
+    }
+
     // Inside Krampus's Home, tapping the left EXIT door walks straight out
     if (g.scene === "home" && x < 44 && y > 106 && y < 170) {
       pointerTargetRef.current = { x: 26, y: 142, autoScoop: false };
@@ -2622,9 +3192,21 @@ export default function App() {
                 }}
                 style={styles.touchScoopBtn}
               >
-                {scene === "home" ? "RING BELL!" : "SCOOP / BONK!"}
+                {scene === "boxing"
+                  ? "PUNCH SANTA!"
+                  : scene === "home"
+                    ? "RING BELL!"
+                    : "SCOOP / BONK!"}
               </button>
-              {scene === "home" ? (
+              {scene === "boxing" ? (
+                <button
+                  type="button"
+                  style={styles.touchFlyBtn}
+                  {...bindTouchKey("ArrowDown")}
+                >
+                  HOLD TO BLOCK!
+                </button>
+              ) : scene === "home" ? (
                 <button
                   type="button"
                   onPointerDown={(e) => {
@@ -2675,7 +3257,16 @@ export default function App() {
           <div className="kf-footer-actions" style={styles.footerActions}>
             {phase === "playing" && (
               <>
-                {scene === "home" ? (
+                {scene === "boxing" ? (
+                  <button
+                    type="button"
+                    onClick={triggerScoop}
+                    className="kf-desktop-only"
+                    style={styles.scoopBtn}
+                  >
+                    PUNCH! (SPACE)
+                  </button>
+                ) : scene === "home" ? (
                   <>
                     <button
                       type="button"

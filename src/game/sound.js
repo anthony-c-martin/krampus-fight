@@ -204,9 +204,41 @@ export const sfx = {
     playTone({ freqStart: 78, freqEnd: 34, duration: 0.42, type: "sawtooth", gain: 0.06, delay: 0 });
     playTone({ freqStart: 56, freqEnd: 28, duration: 0.55, type: "triangle", gain: 0.07, delay: 0.12 });
   },
+
+  boxingBell(muted) {
+    if (muted) return;
+    for (let i = 0; i < 3; i++) {
+      playTone({ freqStart: 1320, freqEnd: 1300, duration: 0.18, type: "sine", gain: 0.09, delay: i * 0.16 });
+      playTone({ freqStart: 1980, freqEnd: 1960, duration: 0.14, type: "triangle", gain: 0.05, delay: i * 0.16 });
+    }
+  },
+
+  punchHit(muted) {
+    if (muted) return;
+    playTone({ freqStart: 220, freqEnd: 55, duration: 0.14, type: "sawtooth", gain: 0.12 });
+    playTone({ freqStart: 540, freqEnd: 160, duration: 0.08, type: "square", gain: 0.09, delay: 0.02 });
+  },
+
+  punchBlock(muted) {
+    if (muted) return;
+    playTone({ freqStart: 420, freqEnd: 280, duration: 0.08, type: "triangle", gain: 0.09 });
+  },
+
+  koFanfare(muted) {
+    if (muted) return;
+    const notes = [523, 659, 784, 1046, 784, 1046];
+    notes.forEach((n, i) => {
+      playTone({ freqStart: n, freqEnd: n * 1.02, duration: 0.14, type: "square", gain: 0.08, delay: i * 0.09 });
+    });
+  },
 };
 
-// Dynamic spooky 8-bit background music engine (Village tension + Home eerie music box)
+// Dynamic spooky 8-bit background music engine (Village tension + Home eerie music box + Santa Boxing Boss!)
+const BOXING_BASS = [110.0, 110.0, 130.81, 146.83, 110.0, 110.0, 164.81, 146.83];
+const BOXING_LEAD = [
+  440.0, 0, 523.25, 440.0, 587.33, 0, 523.25, 440.0,
+  659.25, 0, 587.33, 523.25, 493.88, 440.0, 392.0, 0,
+];
 const VILLAGE_BASS = [146.83, 146.83, 174.61, 164.81, 146.83, 138.59, 146.83, 110.0]; // D3 harmonic minor
 const VILLAGE_LEAD = [
   293.66, 0, 349.23, 329.63, 293.66, 277.18, 293.66, 0,
@@ -285,6 +317,22 @@ export const bgm = {
       }
       if (bass) {
         playMusicNote({ freq: bass, duration: 0.8, type: "triangle", gain: 0.028 });
+      }
+      bgmStep += 1;
+      return;
+    }
+
+    if (scene === "boxing") {
+      // Fast punchy 8-bit arcade boss-fight theme for 1-on-1 Santa Boxing!
+      const stepDur = 0.15;
+      bgmTimer = stepDur;
+      const bass = BOXING_BASS[bgmStep % BOXING_BASS.length];
+      const lead = BOXING_LEAD[bgmStep % BOXING_LEAD.length];
+      if (bass) {
+        playMusicNote({ freq: bass, duration: 0.13, type: "sawtooth", gain: 0.03 });
+      }
+      if (lead) {
+        playMusicNote({ freq: lead, duration: 0.13, type: "square", gain: 0.024 });
       }
       bgmStep += 1;
       return;

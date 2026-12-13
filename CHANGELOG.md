@@ -53,3 +53,6 @@ A running log of all the silly ideas we've added to our website!
   - During **Level 2: Forest Chase**, Krampus loses his rainbow colors and drops onto all fours to **lope and bound like a wolf** in dark charcoal-and-crimson fur with glowing amber eyes, shadowy paw puffs, and a faster wolf stride!
 - **Moody Stormy Forest Chase!**
   - Made **Level 2: Forest Chase** much moodier: swapped the heavy snow for a dark mossy forest floor with sparse drifting mist, added huge towering dark pine trees across the horizon and yard, removed the sleigh for a pure wolf-chase feel, and added periodic jagged lightning bolts with screen flashes and distant 8-bit thunder!
+- **Level 4: 1-on-1 Zoomed-In Boxing Match with Santa!**
+  - Added an epic close-up North Pole boxing arena for **Level 4** featuring huge zoomed-in pixel-art **Rainbow Krampus** (in red boxing gloves) vs. **Santa Claus** (in festive green boxing gloves), sweeping spotlights, a cheering pixel crowd, arcade health bars, and punchy 8-bit boss music!
+  - Use **Left/Right** to bob & weave, **Down** to block Santa's telegraphed *"HO-HO-WHAM!"* haymakers, and **SPACE** (or tap Santa) to land **RAINBOW JABS** and **COUNTER POW!** hits for a **+1000 KO** victory!
